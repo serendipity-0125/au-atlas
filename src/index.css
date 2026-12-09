@@ -1,0 +1,172 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+/* ==========================================================================
+   AU·ATLAS Design Tokens
+   Editorial Financial Cartography: Warm Ivory · Graphite · Mineral Gold · Copper Green
+   ========================================================================== */
+:root {
+  /* Surfaces */
+  --bg-canvas: #ECE6DA;
+  --bg-paper: #F7F3EB;
+  --bg-surface: #FBF9F4;
+  --bg-subtle: #EFEAE0;
+  --bg-active: #E8E1D3;
+
+  /* Ink & Typography */
+  --ink-primary: #1A1A18;
+  --ink-secondary: #4D4B45;
+  --ink-muted: #7C786E;
+  --ink-faint: #9E998E;
+
+  /* Hairlines & Structural Rules */
+  --border-hairline: #DED7C9;
+  --border-strong: #B9B0A0;
+  --border-ink: #1A1A18;
+
+  /* Mineral Semantic Palette (low saturation, institutional print) */
+  --mineral-gold: #9A742B;
+  --mineral-gold-soft: #EFE4CE;
+  --copper-green: #2F6655;
+  --copper-green-soft: #E2ECE8;
+  --iron-rust: #8F3A2F;
+  --iron-rust-soft: #F2E4E1;
+
+  /* Typography Families */
+  --font-serif: "Newsreader", "Noto Serif SC", Georgia, "Times New Roman", serif;
+  --font-sans: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Layout Dimensions */
+  --topbar-height: 48px;
+  --sidebar-width: 288px;
+  --dossier-width: 360px;
+
+  /* Radii (strictly sharp cartographic geometry) */
+  --radius-none: 0px;
+  --radius-xs: 2px;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg-paper);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  ::selection {
+    background-color: var(--mineral-gold-soft);
+    color: var(--ink-primary);
+  }
+}
+
+.font-serif-editorial {
+  font-family: var(--font-serif);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Precision hairline scrollbar */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-primary);
+}
+
+/* Range input tuned for institutional terminal */
+input[type="range"].atlas-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 2px;
+  background: var(--border-strong);
+  outline: none;
+}
+
+input[type="range"].atlas-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 10px;
+  height: 14px;
+  background: var(--ink-primary);
+  border: 1px solid var(--bg-surface);
+  cursor: pointer;
+}
+
+input[type="range"].atlas-range::-moz-range-thumb {
+  width: 10px;
+  height: 14px;
+  background: var(--ink-primary);
+  border: 1px solid var(--bg-surface);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+/* MapLibre Cartographic Overrides */
+.maplibregl-popup-content {
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--ink-primary) !important;
+  border-radius: 0 !important;
+  padding: 8px 10px !important;
+  color: var(--ink-primary) !important;
+  box-shadow: 0 4px 14px rgba(26, 26, 24, 0.12) !important;
+}
+
+.maplibregl-popup-tip {
+  border-top-color: var(--ink-primary) !important;
+  border-bottom-color: var(--ink-primary) !important;
+}
+
+.maplibregl-ctrl-group {
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-strong) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.maplibregl-ctrl-group button {
+  width: 26px !important;
+  height: 26px !important;
+}
+
+.maplibregl-ctrl-group button + button {
+  border-top: 1px solid var(--border-hairline) !important;
+}
+
+.maplibregl-ctrl-scale {
+  background: rgba(251, 249, 244, 0.9) !important;
+  border: 1px solid var(--ink-primary) !important;
+  border-top: none !important;
+  color: var(--ink-primary) !important;
+  font-family: var(--font-mono) !important;
+  font-size: 9px !important;
+  line-height: 1.2 !important;
+  padding: 1px 5px !important;
+  margin-bottom: 6px !important;
+}
+
+.maplibregl-ctrl-attrib {
+  background: rgba(247, 243, 235, 0.85) !important;
+  color: var(--ink-muted) !important;
+  font-family: var(--font-mono) !important;
+  font-size: 9px !important;
+}
+
+.maplibregl-ctrl-attrib a {
+  color: var(--ink-secondary) !important;
+}
