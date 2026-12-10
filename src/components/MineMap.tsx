@@ -32,26 +32,45 @@ function buildStyle(mode: MapMode): StyleSpecification {
     return {
       version: 8,
       sources: {
+        // Guaranteed global mosaic fallback (z0–z13) so direct flyTo or missing high-zoom tiles never leave holes
+        esriSatelliteFallback: {
+          type: 'raster',
+          tiles: [
+            'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false',
+          ],
+          tileSize: 256,
+          maxzoom: 13,
+        },
+        // Primary high-res imagery capped at z17 (remote mines return grey placeholder at z18+ without blankTile=false)
         esriSatellite: {
           type: 'raster',
           tiles: [
-            'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+            'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false',
           ],
           tileSize: 256,
-          maxzoom: 18,
+          maxzoom: 17,
           attribution: 'Esri, Maxar, Earthstar Geographics',
         },
         esriBoundaries: {
           type: 'raster',
           tiles: [
-            'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+            'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}?blankTile=false',
           ],
           tileSize: 256,
-          maxzoom: 18,
+          maxzoom: 16,
           attribution: 'Esri',
         },
       },
       layers: [
+        {
+          id: 'satellite-fallback',
+          type: 'raster',
+          source: 'esriSatelliteFallback',
+          paint: {
+            'raster-saturation': -0.15,
+            'raster-contrast': 0.04,
+          },
+        },
         {
           id: 'satellite-base',
           type: 'raster',
@@ -76,22 +95,33 @@ function buildStyle(mode: MapMode): StyleSpecification {
   return {
     version: 8,
     sources: {
+      // World_Terrain_Base covers z0–z9 globally (z10+ returns placeholder outside North America/Europe)
       esriTerrain: {
         type: 'raster',
         tiles: [
-          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer/tile/{z}/{y}/{x}',
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer/tile/{z}/{y}/{x}?blankTile=false',
         ],
         tileSize: 256,
-        maxzoom: 13,
+        maxzoom: 9,
         attribution: 'Esri, USGS, NOAA',
+      },
+      // High-zoom topographic detail (z9–z13) desaturated to match the Warm Ivory editorial palette
+      esriTopoDetail: {
+        type: 'raster',
+        tiles: [
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}?blankTile=false',
+        ],
+        tileSize: 256,
+        minzoom: 9,
+        maxzoom: 13,
       },
       esriRefOverlay: {
         type: 'raster',
         tiles: [
-          'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Reference_Overlay/MapServer/tile/{z}/{y}/{x}',
+          'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Reference_Overlay/MapServer/tile/{z}/{y}/{x}?blankTile=false',
         ],
         tileSize: 256,
-        maxzoom: 13,
+        maxzoom: 9,
         attribution: 'Esri',
       },
     },
@@ -107,9 +137,21 @@ function buildStyle(mode: MapMode): StyleSpecification {
         },
       },
       {
+        id: 'terrain-topo-detail',
+        type: 'raster',
+        source: 'esriTopoDetail',
+        minzoom: 9,
+        paint: {
+          'raster-saturation': -0.75,
+          'raster-brightness-min': 0.08,
+          'raster-contrast': 0.05,
+        },
+      },
+      {
         id: 'terrain-labels',
         type: 'raster',
         source: 'esriRefOverlay',
+        maxzoom: 9.5,
         paint: {
           'raster-opacity': 0.72,
         },
@@ -307,7 +349,7 @@ export function MineMap({
       center: [22, 18],
       zoom: 1.65,
       minZoom: 1.1,
-      maxZoom: 17.5,
+      maxZoom: 18,
       attributionControl: false,
     });
 

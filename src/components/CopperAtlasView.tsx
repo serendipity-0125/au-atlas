@@ -19,31 +19,56 @@ function buildCopperMapStyle(mode: MapMode): StyleSpecification {
     return {
       version: 8,
       sources: {
+        esriSatFallback: {
+          type: 'raster',
+          tiles: [
+            'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false',
+          ],
+          tileSize: 256,
+          maxzoom: 13,
+        },
         esriSat: {
           type: 'raster',
           tiles: [
-            'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+            'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false',
           ],
           tileSize: 256,
-          maxzoom: 18,
-          attribution: 'Esri, Maxar',
+          maxzoom: 17,
+          attribution: 'Esri, Maxar, Earthstar Geographics',
         },
         esriBounds: {
           type: 'raster',
           tiles: [
-            'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+            'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}?blankTile=false',
           ],
           tileSize: 256,
-          maxzoom: 18,
+          maxzoom: 16,
         },
       },
       layers: [
-        { id: 'sat', type: 'raster', source: 'esriSat' },
+        {
+          id: 'sat-fallback',
+          type: 'raster',
+          source: 'esriSatFallback',
+          paint: {
+            'raster-saturation': -0.15,
+            'raster-contrast': 0.04,
+          },
+        },
+        {
+          id: 'sat',
+          type: 'raster',
+          source: 'esriSat',
+          paint: {
+            'raster-saturation': -0.15,
+            'raster-contrast': 0.04,
+          },
+        },
         {
           id: 'lbl',
           type: 'raster',
           source: 'esriBounds',
-          paint: { 'raster-opacity': 0.8 },
+          paint: { 'raster-opacity': 0.78 },
         },
       ],
     };
@@ -55,19 +80,28 @@ function buildCopperMapStyle(mode: MapMode): StyleSpecification {
       terrain: {
         type: 'raster',
         tiles: [
-          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer/tile/{z}/{y}/{x}',
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer/tile/{z}/{y}/{x}?blankTile=false',
         ],
         tileSize: 256,
+        maxzoom: 9,
+        attribution: 'Esri, USGS, NOAA',
+      },
+      topoDetail: {
+        type: 'raster',
+        tiles: [
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}?blankTile=false',
+        ],
+        tileSize: 256,
+        minzoom: 9,
         maxzoom: 13,
-        attribution: 'Esri, USGS',
       },
       ref: {
         type: 'raster',
         tiles: [
-          'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Reference_Overlay/MapServer/tile/{z}/{y}/{x}',
+          'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Reference_Overlay/MapServer/tile/{z}/{y}/{x}?blankTile=false',
         ],
         tileSize: 256,
-        maxzoom: 13,
+        maxzoom: 9,
       },
     },
     layers: [
@@ -82,9 +116,21 @@ function buildCopperMapStyle(mode: MapMode): StyleSpecification {
         },
       },
       {
+        id: 't-topo-detail',
+        type: 'raster',
+        source: 'topoDetail',
+        minzoom: 9,
+        paint: {
+          'raster-saturation': -0.75,
+          'raster-brightness-min': 0.08,
+          'raster-contrast': 0.05,
+        },
+      },
+      {
         id: 't-ref',
         type: 'raster',
         source: 'ref',
+        maxzoom: 9.5,
         paint: { 'raster-opacity': 0.72 },
       },
     ],
@@ -823,6 +869,8 @@ function CopperMapCanvas({
       style: buildCopperMapStyle(mapMode),
       center: [-15, -6],
       zoom: 1.65,
+      minZoom: 1.1,
+      maxZoom: 18,
       attributionControl: false,
     });
 
