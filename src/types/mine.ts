@@ -12,7 +12,7 @@ export type CostTier = 'low' | 'mid' | 'high';
 
 export type MapMode = 'terrain' | 'satellite';
 
-export type ThematicLayer = 'aisc' | 'risk' | 'segment';
+export type ThematicLayer = 'aisc' | 'risk' | 'segment' | 'disruption';
 
 export type ProjectionMode = 'globe' | 'mercator';
 

@@ -16,15 +16,22 @@ import type {
   Region,
   ThematicLayer,
 } from './types/mine';
+import { useMarketSnapshot } from './hooks/useMarketSnapshot';
 import { MineMap } from './components/MineMap';
-import { TopBar, type ActivePage } from './components/TopBar';
+import { TopBar, type ActiveCommodity, type ActivePage } from './components/TopBar';
 import { Sidebar, type SortKey } from './components/Sidebar';
 import { MineDossier } from './components/MineDossier';
 import { AboutModal } from './components/AboutModal';
 import { GoldChainPage } from './components/GoldChainPage';
 import { CompanyDirectoryPage } from './components/CompanyDirectoryPage';
+import { ValuationToolkitPage } from './components/ValuationToolkitPage';
+import { SupplyDisruptionPage } from './components/SupplyDisruptionPage';
+import { CopperAtlasView } from './components/CopperAtlasView';
 
 export default function App() {
+  const { snapshot } = useMarketSnapshot();
+
+  const [activeCommodity, setActiveCommodity] = useState<ActiveCommodity>('Au');
   const [activePage, setActivePage] = useState<ActivePage>('map');
   const [focusedCompanyGroup, setFocusedCompanyGroup] = useState<string | null>(
     '紫金矿业'
@@ -141,6 +148,7 @@ export default function App() {
   };
 
   const handleNavigateToMapWithCompany = (companyGroup: string) => {
+    setActiveCommodity('Au');
     handleResetFilters();
     setSelectedCompany(companyGroup);
     setSelectedMine(null);
@@ -156,12 +164,14 @@ export default function App() {
   };
 
   const handleSelectMineFromDirectory = (mine: GoldMine) => {
+    setActiveCommodity('Au');
     handleResetFilters();
     setActivePage('map');
     handleSelectMine(mine);
   };
 
   const handleOpenCompanyProfile = (companyGroup: string) => {
+    setActiveCommodity('Au');
     setFocusedCompanyGroup(companyGroup);
     setActivePage('companies');
   };
@@ -179,24 +189,36 @@ export default function App() {
             { color: '#9A742B', label: 'Tier-2 中等' },
             { color: '#8F3A2F', label: 'Tier-3 高风险' },
           ]
-        : [
-            { color: '#9A742B', label: 'A/H股中资上市' },
-            { color: '#2F6655', label: '海外上市巨头' },
-            { color: '#4D4B45', label: '主权/国有' },
-          ];
+        : thematicLayer === 'disruption'
+          ? [
+              { color: '#2F6655', label: '绿地/复产正向增量' },
+              { color: '#8F3A2F', label: '停产/税改/衰减冲击' },
+              { color: '#9E998E', label: '稳态运营矿山' },
+            ]
+          : [
+              { color: '#9A742B', label: 'A/H股中资上市' },
+              { color: '#2F6655', label: '海外上市巨头' },
+              { color: '#4D4B45', label: '主权/国有' },
+            ];
+
+  const isGoldMapVisible = activeCommodity === 'Au' && activePage === 'map';
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[var(--bg-canvas)]">
       {/* Editorial Top Masthead */}
       <TopBar
+        activeCommodity={activeCommodity}
         activePage={activePage}
         filteredMines={filteredMines}
         totalMinesCount={GOLD_MINES.length}
         totalCompaniesCount={COMPANY_GROUPS.length}
+        spotGoldUsdOz={snapshot.benchmarks.spotGoldUsdOz}
+        spotCopperUsdTon={snapshot.benchmarks.spotCopperUsdTon}
         mapMode={mapMode}
         thematicLayer={thematicLayer}
         showBelts={showBelts}
         projection={projection}
+        onCommodityChange={setActiveCommodity}
         onPageChange={setActivePage}
         onToggleMapMode={setMapMode}
         onThematicLayerChange={setThematicLayer}
@@ -205,8 +227,8 @@ export default function App() {
         onOpenAbout={() => setAboutOpen(true)}
       />
 
-      {/* Keep Map Mounted Behind When Switching Pages for Instant Return */}
-      <div className={activePage === 'map' ? 'block h-full w-full' : 'hidden'}>
+      {/* Keep Gold Map Mounted Behind When Switching Gold Pages */}
+      <div className={isGoldMapVisible ? 'block h-full w-full' : 'hidden'}>
         <MineMap
           mines={filteredMines}
           selectedMine={selectedMine}
@@ -296,8 +318,8 @@ export default function App() {
         )}
       </div>
 
-      {/* Corporate Fundamental Directory & Dossiers (39 Listed Gold Companies) */}
-      {activePage === 'companies' && (
+      {/* Gold Sub-Pages */}
+      {activeCommodity === 'Au' && activePage === 'companies' && (
         <CompanyDirectoryPage
           initialCompanyGroup={focusedCompanyGroup}
           onSelectMineOnMap={handleSelectMineFromDirectory}
@@ -305,9 +327,31 @@ export default function App() {
         />
       )}
 
-      {/* Gold Value Chain Full Editorial Page */}
-      {activePage === 'chain' && (
+      {activeCommodity === 'Au' && activePage === 'valuation' && (
+        <ValuationToolkitPage
+          snapshot={snapshot}
+          onOpenCompanyProfile={handleOpenCompanyProfile}
+          onFilterCompanyOnMap={handleNavigateToMapWithCompany}
+        />
+      )}
+
+      {activeCommodity === 'Au' && activePage === 'disruptions' && (
+        <SupplyDisruptionPage
+          onSelectMineOnMap={handleSelectMineFromDirectory}
+          onOpenCompanyProfile={handleOpenCompanyProfile}
+        />
+      )}
+
+      {activeCommodity === 'Au' && activePage === 'chain' && (
         <GoldChainPage onNavigateToMapWithCompany={handleNavigateToMapWithCompany} />
+      )}
+
+      {/* Multi-Commodity Architecture: Second Core Metal (Copper Cu) */}
+      {activeCommodity === 'Cu' && (
+        <CopperAtlasView
+          spotCopperUsdTon={snapshot.benchmarks.spotCopperUsdTon}
+          fxUsdCny={snapshot.fx.USDCNY ?? 6.67}
+        />
       )}
 
       {/* Research Terminal Specification & Author Modal */}

@@ -1,16 +1,21 @@
 import type { GoldMine, MapMode, ProjectionMode, ThematicLayer } from '../types/mine';
 
-export type ActivePage = 'map' | 'companies' | 'chain';
+export type ActiveCommodity = 'Au' | 'Cu';
+export type ActivePage = 'map' | 'companies' | 'valuation' | 'disruptions' | 'chain';
 
 interface TopBarProps {
+  activeCommodity: ActiveCommodity;
   activePage: ActivePage;
   filteredMines: GoldMine[];
   totalMinesCount: number;
   totalCompaniesCount: number;
+  spotGoldUsdOz: number;
+  spotCopperUsdTon: number;
   mapMode: MapMode;
   thematicLayer: ThematicLayer;
   showBelts: boolean;
   projection: ProjectionMode;
+  onCommodityChange: (commodity: ActiveCommodity) => void;
   onPageChange: (page: ActivePage) => void;
   onToggleMapMode: (mode: MapMode) => void;
   onThematicLayerChange: (layer: ThematicLayer) => void;
@@ -20,14 +25,18 @@ interface TopBarProps {
 }
 
 export function TopBar({
+  activeCommodity,
   activePage,
   filteredMines,
   totalMinesCount,
   totalCompaniesCount,
+  spotGoldUsdOz,
+  spotCopperUsdTon,
   mapMode,
   thematicLayer,
   showBelts,
   projection,
+  onCommodityChange,
   onPageChange,
   onToggleMapMode,
   onThematicLayerChange,
@@ -36,7 +45,6 @@ export function TopBar({
   onOpenAbout,
 }: TopBarProps) {
   const totalTonnes = filteredMines.reduce((acc, m) => acc + m.outputTonnes, 0);
-  const totalReserves = filteredMines.reduce((acc, m) => acc + m.reservesTonnes, 0);
   const weightedAisc =
     totalTonnes > 0
       ? Math.round(
@@ -46,17 +54,20 @@ export function TopBar({
       : 0;
 
   return (
-    <header className="fixed top-0 right-0 left-0 z-30 flex h-12 items-center justify-between border-b border-[var(--border-strong)] bg-[var(--bg-paper)] px-4">
-      {/* Brand Identity + Primary Page Navigation */}
-      <div className="flex items-center gap-4">
+    <header className="fixed top-0 right-0 left-0 z-30 flex h-12 items-center justify-between border-b border-[var(--border-strong)] bg-[var(--bg-paper)] px-3.5">
+      {/* Brand Identity + Multi-Commodity Switcher + Primary Navigation */}
+      <div className="flex items-center gap-3">
         <button
           type="button"
-          onClick={() => onPageChange('map')}
-          className="flex items-center gap-2.5 text-left"
+          onClick={() => {
+            onCommodityChange('Au');
+            onPageChange('map');
+          }}
+          className="flex items-center gap-2 text-left"
         >
           <svg
-            width="22"
-            height="22"
+            width="21"
+            height="21"
             viewBox="0 0 24 24"
             fill="none"
             aria-hidden="true"
@@ -72,54 +83,81 @@ export function TopBar({
             />
             <polygon points="12,4 19,12 12,20 5,12" stroke="#9A742B" strokeWidth="1.4" />
             <circle cx="12" cy="12" r="2.2" fill="#2F6655" />
-            <line x1="12" y1="1.5" x2="12" y2="4" stroke="#1A1A18" strokeWidth="1" />
-            <line x1="12" y1="20" x2="12" y2="22.5" stroke="#1A1A18" strokeWidth="1" />
-            <line x1="1.5" y1="12" x2="5" y2="12" stroke="#1A1A18" strokeWidth="1" />
-            <line x1="19" y1="12" x2="22.5" y2="12" stroke="#1A1A18" strokeWidth="1" />
           </svg>
-          <span className="font-serif-editorial text-[16px] font-bold tracking-wider text-[var(--ink-primary)]">
-            AU·ATLAS
+          <span className="font-serif-editorial text-[15.5px] font-bold tracking-wider text-[var(--ink-primary)]">
+            {activeCommodity === 'Au' ? 'AU·ATLAS' : 'CU·ATLAS'}
           </span>
         </button>
 
-        {/* Primary Level-1 Navigation */}
-        <nav
-          aria-label="主导航"
-          className="flex h-12 items-center border-l border-[var(--border-strong)] pl-2 text-xs"
+        {/* Top-Level Multi-Commodity Switcher */}
+        <div
+          className="flex border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[11px]"
+          title="切换金属研究品种"
         >
-          {(
-            [
-              { key: 'map', label: '全球金矿图谱' },
-              { key: 'companies', label: `上市矿企库 (${totalCompaniesCount})` },
-              { key: 'chain', label: '产业链全解' },
-            ] as const
-          ).map((nav) => (
-            <button
-              key={nav.key}
-              type="button"
-              onClick={() => onPageChange(nav.key)}
-              className={`flex h-full items-center px-2.5 transition ${
-                activePage === nav.key
-                  ? 'border-b-2 border-[var(--ink-primary)] font-bold text-[var(--ink-primary)]'
-                  : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-              }`}
-            >
-              {nav.label}
-            </button>
-          ))}
-        </nav>
+          <button
+            type="button"
+            onClick={() => onCommodityChange('Au')}
+            className={`px-2 py-0.5 font-mono-num font-semibold transition ${
+              activeCommodity === 'Au'
+                ? 'bg-[var(--mineral-gold)] text-white'
+                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+            }`}
+          >
+            Au 黄金
+          </button>
+          <button
+            type="button"
+            onClick={() => onCommodityChange('Cu')}
+            className={`border-l border-[var(--border-strong)] px-2 py-0.5 font-mono-num font-semibold transition ${
+              activeCommodity === 'Cu'
+                ? 'bg-[var(--copper-green)] text-white'
+                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+            }`}
+          >
+            Cu 铜
+          </button>
+        </div>
 
-        {/* Thematic Layer Switcher + Metallogenic Belt Overlay (Map View) */}
-        {activePage === 'map' && (
-          <div className="hidden items-center gap-1 border-l border-[var(--border-hairline)] pl-3 text-[11px] lg:flex">
-            <span className="mr-1 text-[10px] tracking-wider text-[var(--ink-muted)]">
-              专题
-            </span>
+        {/* Primary Level-1 Navigation for Gold */}
+        {activeCommodity === 'Au' && (
+          <nav
+            aria-label="黄金主导航"
+            className="flex h-12 items-center border-l border-[var(--border-strong)] pl-1.5 text-[11.5px]"
+          >
+            {(
+              [
+                { key: 'map', label: '金矿图谱' },
+                { key: 'companies', label: `矿企库(${totalCompaniesCount})` },
+                { key: 'valuation', label: '估值与成本工具' },
+                { key: 'disruptions', label: '供给扰动台账' },
+                { key: 'chain', label: '产业链全解' },
+              ] as const
+            ).map((nav) => (
+              <button
+                key={nav.key}
+                type="button"
+                onClick={() => onPageChange(nav.key)}
+                className={`flex h-full items-center px-2.5 whitespace-nowrap transition ${
+                  activePage === nav.key
+                    ? 'border-b-2 border-[var(--ink-primary)] font-bold text-[var(--ink-primary)]'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                {nav.label}
+              </button>
+            ))}
+          </nav>
+        )}
+
+        {/* Thematic Layer Switcher + Metallogenic Belt Overlay (Gold Map View) */}
+        {activeCommodity === 'Au' && activePage === 'map' && (
+          <div className="hidden items-center gap-1 border-l border-[var(--border-hairline)] pl-2.5 text-[10.5px] xl:flex">
             {(
               [
                 { key: 'aisc', label: 'AISC' },
                 { key: 'risk', label: '法域' },
                 { key: 'segment', label: '板块' },
+                { key: 'disruption', label: '冲击' },
               ] as const
             ).map((item) => {
               const active = thematicLayer === item.key;
@@ -128,7 +166,7 @@ export function TopBar({
                   key={item.key}
                   type="button"
                   onClick={() => onThematicLayerChange(item.key)}
-                  className={`px-2 py-0.5 transition ${
+                  className={`px-1.5 py-0.5 transition ${
                     active
                       ? 'bg-[var(--bg-active)] font-semibold text-[var(--ink-primary)]'
                       : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
@@ -138,11 +176,10 @@ export function TopBar({
                 </button>
               );
             })}
-            <span className="mx-1 h-3 w-[1px] bg-[var(--border-hairline)]" />
             <button
               type="button"
               onClick={onToggleShowBelts}
-              className={`border px-2 py-0.5 text-[10.5px] transition ${
+              className={`ml-0.5 border px-1.5 py-0.5 text-[10px] transition ${
                 showBelts
                   ? 'border-[var(--mineral-gold)] bg-[var(--mineral-gold-soft)] font-semibold text-[var(--ink-primary)]'
                   : 'border-[var(--border-hairline)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
@@ -155,45 +192,31 @@ export function TopBar({
         )}
       </div>
 
-      {/* Live KPI Strip */}
-      {activePage === 'map' && (
-        <div className="hidden items-center divide-x divide-[var(--border-hairline)] text-[11px] 2xl:flex">
-          <div className="px-2.5">
-            <span className="text-[var(--ink-muted)]">样本 </span>
-            <span className="font-mono-num font-semibold text-[var(--ink-primary)]">
-              {filteredMines.length}/{totalMinesCount}矿
-            </span>
-          </div>
-          <div className="px-2.5">
-            <span className="text-[var(--ink-muted)]">年产 </span>
-            <span className="font-mono-num font-semibold text-[var(--mineral-gold)]">
-              {totalTonnes.toFixed(1)}t
-            </span>
-          </div>
-          <div className="px-2.5">
-            <span className="text-[var(--ink-muted)]">储量 </span>
-            <span className="font-mono-num font-semibold text-[var(--ink-primary)]">
-              {totalReserves.toLocaleString()}t
-            </span>
-          </div>
-          <div className="px-2.5">
-            <span className="text-[var(--ink-muted)]">加权AISC </span>
-            <span className="font-mono-num font-semibold text-[var(--copper-green)]">
-              {weightedAisc > 0 ? `$${weightedAisc.toLocaleString()}` : '—'}
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* Right Controls */}
+      {/* Right Live Benchmark & Map Controls */}
       <div className="flex items-center gap-2.5 text-[11px]">
-        {activePage === 'map' && (
+        {/* Compact Live Spot Ticker */}
+        <div className="hidden items-center divide-x divide-[var(--border-hairline)] font-mono-num text-[10.5px] 2xl:flex">
+          <span className="px-2.5">
+            Au <strong className="text-[var(--mineral-gold)]">${Math.round(spotGoldUsdOz)}</strong>
+          </span>
+          <span className="px-2.5">
+            Cu <strong className="text-[var(--copper-green)]">${Math.round(spotCopperUsdTon)}</strong>
+          </span>
+          {activeCommodity === 'Au' && activePage === 'map' && (
+            <span className="px-2.5">
+              {filteredMines.length}/{totalMinesCount}矿 · 均AISC{' '}
+              <strong>${weightedAisc}</strong>
+            </span>
+          )}
+        </div>
+
+        {activeCommodity === 'Au' && activePage === 'map' && (
           <>
             <div className="flex border border-[var(--border-strong)] bg-[var(--bg-surface)]">
               <button
                 type="button"
                 onClick={() => onToggleMapMode('terrain')}
-                className={`px-2.5 py-1 font-medium transition ${
+                className={`px-2 py-1 font-medium transition ${
                   mapMode === 'terrain'
                     ? 'bg-[var(--ink-primary)] text-[var(--bg-surface)]'
                     : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -204,7 +227,7 @@ export function TopBar({
               <button
                 type="button"
                 onClick={() => onToggleMapMode('satellite')}
-                className={`border-l border-[var(--border-strong)] px-2.5 py-1 font-medium transition ${
+                className={`border-l border-[var(--border-strong)] px-2 py-1 font-medium transition ${
                   mapMode === 'satellite'
                     ? 'bg-[var(--ink-primary)] text-[var(--bg-surface)]'
                     : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -244,7 +267,7 @@ export function TopBar({
         <button
           type="button"
           onClick={onOpenAbout}
-          className="border-b border-[var(--ink-primary)] pb-0.5 font-semibold text-[var(--ink-primary)] transition hover:border-[var(--mineral-gold)] hover:text-[var(--mineral-gold)]"
+          className="border-b border-[var(--ink-primary)] pb-0.5 font-semibold whitespace-nowrap text-[var(--ink-primary)] transition hover:border-[var(--mineral-gold)] hover:text-[var(--mineral-gold)]"
         >
           关于研究
         </button>

@@ -8,6 +8,7 @@ import {
   getSegmentColor,
 } from '../data/goldMines';
 import { buildBeltsGeoJSON } from '../data/metallogenicBelts';
+import { DISRUPTION_MAP_BY_MINE } from '../data/supplyDisruptions';
 
 interface MineMapProps {
   mines: GoldMine[];
@@ -120,6 +121,11 @@ function buildStyle(mode: MapMode): StyleSpecification {
 function getMineLayerColor(mine: GoldMine, layer: ThematicLayer): string {
   if (layer === 'risk') return getRiskColor(mine.jurisdictionRisk);
   if (layer === 'segment') return getSegmentColor(mine.marketSegment);
+  if (layer === 'disruption') {
+    const shock = DISRUPTION_MAP_BY_MINE[mine.id];
+    if (!shock) return '#9E998E';
+    return shock.annualDeltaTonnes >= 0 ? '#2F6655' : '#8F3A2F';
+  }
   return getCostTierColor(getCostTier(mine.aiscUsdPerOz));
 }
 
