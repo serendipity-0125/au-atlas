@@ -64,6 +64,32 @@ COMPANY_MARKET_SPECS: list[dict[str, Any]] = [
     {"companyGroup": "Eldorado Gold", "yahoo": "EGO", "ccy": "USD", "sharesM": 205, "netDebtUsdM": 180},
     {"companyGroup": "Perseus Mining", "yahoo": "PRU.AX", "ccy": "AUD", "sharesM": 1373, "netDebtUsdM": -700},
     {"companyGroup": "Polyus", "yahoo": "PLZL.ME", "ccy": "RUB", "sharesM": 136, "netDebtUsdM": 6200, "fallbackUsdCapM": 21500},
+    # 12 Additional Chinese A/H-Share Listed Copper Producers (Zijin & China Gold Intl shared above)
+    {"companyGroup": "洛阳钼业", "yahoo": "603993.SS", "ccy": "CNY", "sharesM": 21599, "netDebtUsdM": 1450},
+    {"companyGroup": "江西铜业", "yahoo": "600362.SS", "ccy": "CNY", "sharesM": 3463, "netDebtUsdM": 1820},
+    {"companyGroup": "铜陵有色", "yahoo": "000630.SZ", "ccy": "CNY", "sharesM": 12776, "netDebtUsdM": 1950},
+    {"companyGroup": "五矿资源", "yahoo": "1208.HK", "ccy": "HKD", "sharesM": 12125, "netDebtUsdM": 4350},
+    {"companyGroup": "中国有色矿业", "yahoo": "1258.HK", "ccy": "HKD", "sharesM": 3900, "netDebtUsdM": -520},
+    {"companyGroup": "西部矿业", "yahoo": "601168.SS", "ccy": "CNY", "sharesM": 2383, "netDebtUsdM": 980},
+    {"companyGroup": "云南铜业", "yahoo": "000878.SZ", "ccy": "CNY", "sharesM": 2004, "netDebtUsdM": 1280},
+    {"companyGroup": "北方铜业", "yahoo": "000737.SZ", "ccy": "CNY", "sharesM": 1772, "netDebtUsdM": 760},
+    {"companyGroup": "河钢资源", "yahoo": "000923.SZ", "ccy": "CNY", "sharesM": 653, "netDebtUsdM": -180},
+    {"companyGroup": "华友钴业", "yahoo": "603799.SS", "ccy": "CNY", "sharesM": 1697, "netDebtUsdM": 4100},
+    {"companyGroup": "盛屯矿业", "yahoo": "600711.SS", "ccy": "CNY", "sharesM": 3090, "netDebtUsdM": 920},
+    {"companyGroup": "大冶有色", "yahoo": "0661.HK", "ccy": "HKD", "sharesM": 17896, "netDebtUsdM": 1350},
+    # 12 Additional Global Listed Copper Majors (Freeport-McMoRan shared above; Codelco is state-owned)
+    {"companyGroup": "BHP (必和必拓)", "yahoo": "BHP.AX", "ccy": "AUD", "sharesM": 5072, "netDebtUsdM": 9100},
+    {"companyGroup": "Southern Copper", "yahoo": "SCCO", "ccy": "USD", "sharesM": 773, "netDebtUsdM": 3350},
+    {"companyGroup": "Glencore (嘉能可)", "yahoo": "GLEN.L", "ccy": "GBp", "sharesM": 12150, "netDebtUsdM": 11200},
+    {"companyGroup": "Anglo American", "yahoo": "AAL.L", "ccy": "GBp", "sharesM": 1338, "netDebtUsdM": 10600},
+    {"companyGroup": "Antofagasta", "yahoo": "ANTO.L", "ccy": "GBp", "sharesM": 986, "netDebtUsdM": 1650},
+    {"companyGroup": "Rio Tinto (力拓)", "yahoo": "RIO", "ccy": "USD", "sharesM": 1624, "netDebtUsdM": 5500},
+    {"companyGroup": "First Quantum", "yahoo": "FM.TO", "ccy": "CAD", "sharesM": 834, "netDebtUsdM": 5400},
+    {"companyGroup": "Teck Resources", "yahoo": "TECK", "ccy": "USD", "sharesM": 511, "netDebtUsdM": -1450},
+    {"companyGroup": "Lundin Mining", "yahoo": "LUN.TO", "ccy": "CAD", "sharesM": 775, "netDebtUsdM": 1250},
+    {"companyGroup": "KGHM (波兰铜业)", "yahoo": "KGH.WA", "ccy": "PLN", "sharesM": 200, "netDebtUsdM": 1520},
+    {"companyGroup": "Ivanhoe Mines", "yahoo": "IVN.TO", "ccy": "CAD", "sharesM": 1348, "netDebtUsdM": 1380},
+    {"companyGroup": "Hudbay Minerals", "yahoo": "HBM", "ccy": "USD", "sharesM": 395, "netDebtUsdM": 580},
 ]
 
 
@@ -146,6 +172,8 @@ def main() -> None:
         "USDCAD": "USDCAD=X",
         "USDAUD": "USDAUD=X",
         "USDZAR": "USDZAR=X",
+        "USDGBP": "USDGBP=X",
+        "USDPLN": "USDPLN=X",
     }
     bench_symbols = {
         "gold": "GC=F",
@@ -186,6 +214,8 @@ def main() -> None:
         "USDCAD": 1.38,
         "USDAUD": 1.52,
         "USDZAR": 18.10,
+        "USDGBP": 0.785,
+        "USDPLN": 3.98,
         "USDRUB": 98.0,
     }
     fx: dict[str, float] = {}
@@ -194,6 +224,7 @@ def main() -> None:
             fx[k] = round(yahoo_results[sym]["price"], 4)
         else:
             fx[k] = float(prev_fx.get(k, fx_defaults[k]))
+    fx["USDGBp"] = round(fx["USDGBP"] * 100.0, 3)
     fx["USDRUB"] = float(prev_fx.get("USDRUB", fx_defaults["USDRUB"]))
     fx["USD"] = 1.0
 
@@ -233,6 +264,9 @@ def main() -> None:
         "CAD": "USDCAD",
         "AUD": "USDAUD",
         "ZAR": "USDZAR",
+        "GBP": "USDGBP",
+        "GBp": "USDGBp",
+        "PLN": "USDPLN",
         "RUB": "USDRUB",
     }
 

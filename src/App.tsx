@@ -5,6 +5,9 @@ import {
   getCostTier,
   GOLD_MINES,
 } from './data/goldMines';
+import { COPPER_MINES } from './data/copperMines';
+import { COPPER_COMPANY_PROFILES } from './data/copperCompanies';
+import type { CopperMine, CopperThematicLayer } from './types/copper';
 import type {
   CostTier,
   GoldMine,
@@ -18,7 +21,11 @@ import type {
 } from './types/mine';
 import { useMarketSnapshot } from './hooks/useMarketSnapshot';
 import { MineMap } from './components/MineMap';
-import { TopBar, type ActiveCommodity, type ActivePage } from './components/TopBar';
+import {
+  TopBar,
+  type ActiveCommodity,
+  type ActivePage,
+} from './components/TopBar';
 import { Sidebar, type SortKey } from './components/Sidebar';
 import { MineDossier } from './components/MineDossier';
 import { AboutModal } from './components/AboutModal';
@@ -27,35 +34,69 @@ import { CompanyDirectoryPage } from './components/CompanyDirectoryPage';
 import { ValuationToolkitPage } from './components/ValuationToolkitPage';
 import { SupplyDisruptionPage } from './components/SupplyDisruptionPage';
 import { CopperAtlasView } from './components/CopperAtlasView';
+import { CopperCompanyDirectoryPage } from './components/CopperCompanyDirectoryPage';
+import { CopperValuationPage } from './components/CopperValuationPage';
+import { CopperDisruptionPage } from './components/CopperDisruptionPage';
+import { CopperChainPage } from './components/CopperChainPage';
 
 export default function App() {
   const { snapshot } = useMarketSnapshot();
 
-  const [activeCommodity, setActiveCommodity] = useState<ActiveCommodity>('Au');
+  const [activeCommodity, setActiveCommodity] =
+    useState<ActiveCommodity>('Au');
   const [activePage, setActivePage] = useState<ActivePage>('map');
+
+  // Shared Map Controls
+  const [mapMode, setMapMode] = useState<MapMode>('terrain');
+  const [projection, setProjection] = useState<ProjectionMode>('globe');
+  const [aboutOpen, setAboutOpen] = useState(false);
+
+  // Gold-Specific State
   const [focusedCompanyGroup, setFocusedCompanyGroup] = useState<string | null>(
     '紫金矿业'
   );
-  const [mapMode, setMapMode] = useState<MapMode>('terrain');
   const [thematicLayer, setThematicLayer] = useState<ThematicLayer>('aisc');
   const [showBelts, setShowBelts] = useState<boolean>(true);
-  const [projection, setProjection] = useState<ProjectionMode>('globe');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [aboutOpen, setAboutOpen] = useState(false);
-
-  // Filters & sorting
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedSegment, setSelectedSegment] = useState<MarketSegment | 'ALL'>('ALL');
+  const [selectedSegment, setSelectedSegment] = useState<
+    MarketSegment | 'ALL'
+  >('ALL');
   const [selectedCompany, setSelectedCompany] = useState<string>('ALL');
   const [selectedRegion, setSelectedRegion] = useState<Region | 'ALL'>('ALL');
-  const [selectedMethod, setSelectedMethod] = useState<MiningMethod | 'ALL'>('ALL');
-  const [selectedCostTier, setSelectedCostTier] = useState<CostTier | 'ALL'>('ALL');
-  const [selectedRisk, setSelectedRisk] = useState<JurisdictionRisk | 'ALL'>('ALL');
+  const [selectedMethod, setSelectedMethod] = useState<MiningMethod | 'ALL'>(
+    'ALL'
+  );
+  const [selectedCostTier, setSelectedCostTier] = useState<CostTier | 'ALL'>(
+    'ALL'
+  );
+  const [selectedRisk, setSelectedRisk] = useState<JurisdictionRisk | 'ALL'>(
+    'ALL'
+  );
   const [sortBy, setSortBy] = useState<SortKey>('output');
-
-  // Selection & camera state
   const [selectedMine, setSelectedMine] = useState<GoldMine | null>(null);
   const [flyToRequest, setFlyToRequest] = useState<{
+    center: [number, number];
+    zoom: number;
+    pitch?: number;
+    bearing?: number;
+    nonce: number;
+  } | null>(null);
+
+  // Copper-Specific State
+  const [focusedCopperCompany, setFocusedCopperCompany] = useState<
+    string | null
+  >('紫金矿业');
+  const [copperThematicLayer, setCopperThematicLayer] =
+    useState<CopperThematicLayer>('c1');
+  const [showCopperBelts, setShowCopperBelts] = useState<boolean>(true);
+  const [selectedCopperCompany, setSelectedCopperCompany] =
+    useState<string>('ALL');
+  const [selectedCopperMine, setSelectedCopperMine] =
+    useState<CopperMine | null>(
+      COPPER_MINES.find((m) => m.id === 'cu-kamoa-kakula') ?? COPPER_MINES[0]
+    );
+  const [copperFlyToRequest, setCopperFlyToRequest] = useState<{
     center: [number, number];
     zoom: number;
     pitch?: number;
@@ -72,8 +113,10 @@ export default function App() {
       if (selectedCompany !== 'ALL' && mine.companyGroup !== selectedCompany) {
         return false;
       }
-      if (selectedRegion !== 'ALL' && mine.region !== selectedRegion) return false;
-      if (selectedMethod !== 'ALL' && mine.method !== selectedMethod) return false;
+      if (selectedRegion !== 'ALL' && mine.region !== selectedRegion)
+        return false;
+      if (selectedMethod !== 'ALL' && mine.method !== selectedMethod)
+        return false;
       if (selectedRisk !== 'ALL' && mine.jurisdictionRisk !== selectedRisk) {
         return false;
       }
@@ -84,7 +127,8 @@ export default function App() {
         return false;
       }
       if (q) {
-        const hay = `${mine.nameCn} ${mine.nameEn} ${mine.countryCn} ${mine.countryEn} ${mine.companyGroup} ${mine.ticker} ${mine.operator} ${mine.ownership} ${mine.depositType}`.toLowerCase();
+        const hay =
+          `${mine.nameCn} ${mine.nameEn} ${mine.countryCn} ${mine.countryEn} ${mine.companyGroup} ${mine.ticker} ${mine.operator} ${mine.ownership} ${mine.depositType}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -106,6 +150,7 @@ export default function App() {
     sortBy,
   ]);
 
+  // --- Gold Navigation Handlers ---
   const handleSelectMine = (mine: GoldMine) => {
     setSelectedMine(mine);
     setFlyToRequest({
@@ -176,6 +221,52 @@ export default function App() {
     setActivePage('companies');
   };
 
+  // --- Copper Navigation Handlers ---
+  const handleFlyToCopperPitSatellite = (mine: CopperMine) => {
+    setMapMode('satellite');
+    setSelectedCopperMine(mine);
+    setCopperFlyToRequest({
+      center: mine.coordinates,
+      zoom: mine.pitZoom,
+      pitch: 45,
+      bearing: 20,
+      nonce: Date.now(),
+    });
+  };
+
+  const handleNavigateToCopperMapWithCompany = (companyGroup: string) => {
+    setActiveCommodity('Cu');
+    setSelectedCopperCompany(companyGroup);
+    setSelectedCopperMine(null);
+    setActivePage('map');
+    setCopperFlyToRequest({
+      center: [15, 8],
+      zoom: 1.75,
+      pitch: 0,
+      bearing: 0,
+      nonce: Date.now(),
+    });
+  };
+
+  const handleSelectCopperMineFromDirectory = (mine: CopperMine) => {
+    setActiveCommodity('Cu');
+    setSelectedCopperCompany('ALL');
+    setSelectedCopperMine(mine);
+    setActivePage('map');
+    setCopperFlyToRequest({
+      center: mine.coordinates,
+      zoom: mapMode === 'satellite' ? mine.pitZoom : 5.0,
+      pitch: mapMode === 'satellite' ? 42 : 16,
+      nonce: Date.now(),
+    });
+  };
+
+  const handleOpenCopperCompanyProfile = (companyGroup: string) => {
+    setActiveCommodity('Cu');
+    setFocusedCopperCompany(companyGroup);
+    setActivePage('companies');
+  };
+
   const legendItems =
     thematicLayer === 'aisc'
       ? [
@@ -202,6 +293,7 @@ export default function App() {
             ];
 
   const isGoldMapVisible = activeCommodity === 'Au' && activePage === 'map';
+  const isCopperMapVisible = activeCommodity === 'Cu' && activePage === 'map';
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[var(--bg-canvas)]">
@@ -212,22 +304,28 @@ export default function App() {
         filteredMines={filteredMines}
         totalMinesCount={GOLD_MINES.length}
         totalCompaniesCount={COMPANY_GROUPS.length}
+        copperMines={COPPER_MINES}
+        totalCopperCompaniesCount={COPPER_COMPANY_PROFILES.length}
         spotGoldUsdOz={snapshot.benchmarks.spotGoldUsdOz}
         spotCopperUsdTon={snapshot.benchmarks.spotCopperUsdTon}
         mapMode={mapMode}
         thematicLayer={thematicLayer}
+        copperThematicLayer={copperThematicLayer}
         showBelts={showBelts}
+        showCopperBelts={showCopperBelts}
         projection={projection}
         onCommodityChange={setActiveCommodity}
         onPageChange={setActivePage}
         onToggleMapMode={setMapMode}
         onThematicLayerChange={setThematicLayer}
+        onCopperThematicLayerChange={setCopperThematicLayer}
         onToggleShowBelts={() => setShowBelts((v) => !v)}
+        onToggleShowCopperBelts={() => setShowCopperBelts((v) => !v)}
         onToggleProjection={setProjection}
         onOpenAbout={() => setAboutOpen(true)}
       />
 
-      {/* Keep Gold Map Mounted Behind When Switching Gold Pages */}
+      {/* ==================== GOLD (AU·ATLAS) VIEWS ==================== */}
       <div className={isGoldMapVisible ? 'block h-full w-full' : 'hidden'}>
         <MineMap
           mines={filteredMines}
@@ -268,7 +366,6 @@ export default function App() {
           onSelectMine={handleSelectMine}
         />
 
-        {/* Bottom Cartographic Legend & Regional Presets */}
         <div className="pointer-events-none fixed right-0 bottom-3 left-0 z-10 flex flex-col items-center gap-1.5 px-4">
           <div className="pointer-events-auto hidden items-center divide-x divide-[var(--border-hairline)] border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 md:flex">
             {CAMERA_PRESETS.map((preset) => (
@@ -284,7 +381,9 @@ export default function App() {
           </div>
 
           <div className="pointer-events-auto hidden items-center gap-3.5 border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 px-3.5 py-1 text-[10.5px] text-[var(--ink-secondary)] sm:flex">
-            <span className="font-medium text-[var(--ink-muted)]">面积 = 年产量</span>
+            <span className="font-medium text-[var(--ink-muted)]">
+              面积 = 年产量
+            </span>
             <span className="h-3 w-[1px] bg-[var(--border-hairline)]" />
             {legendItems.map((item) => (
               <span key={item.label} className="flex items-center gap-1.5">
@@ -318,7 +417,6 @@ export default function App() {
         )}
       </div>
 
-      {/* Gold Sub-Pages */}
       {activeCommodity === 'Au' && activePage === 'companies' && (
         <CompanyDirectoryPage
           initialCompanyGroup={focusedCompanyGroup}
@@ -343,14 +441,55 @@ export default function App() {
       )}
 
       {activeCommodity === 'Au' && activePage === 'chain' && (
-        <GoldChainPage onNavigateToMapWithCompany={handleNavigateToMapWithCompany} />
+        <GoldChainPage
+          onNavigateToMapWithCompany={handleNavigateToMapWithCompany}
+        />
       )}
 
-      {/* Multi-Commodity Architecture: Second Core Metal (Copper Cu) */}
-      {activeCommodity === 'Cu' && (
+      {/* ==================== COPPER (CU·ATLAS) VIEWS ==================== */}
+      <div className={isCopperMapVisible ? 'block h-full w-full' : 'hidden'}>
         <CopperAtlasView
           spotCopperUsdTon={snapshot.benchmarks.spotCopperUsdTon}
-          fxUsdCny={snapshot.fx.USDCNY ?? 6.67}
+          mapMode={mapMode}
+          thematicLayer={copperThematicLayer}
+          showBelts={showCopperBelts}
+          projection={projection}
+          selectedCompany={selectedCopperCompany}
+          selectedMine={selectedCopperMine}
+          flyToRequest={copperFlyToRequest}
+          onCompanyChange={setSelectedCopperCompany}
+          onSelectMine={setSelectedCopperMine}
+          onFlyToPitSatellite={handleFlyToCopperPitSatellite}
+          onOpenCompanyProfile={handleOpenCopperCompanyProfile}
+        />
+      </div>
+
+      {activeCommodity === 'Cu' && activePage === 'companies' && (
+        <CopperCompanyDirectoryPage
+          initialCompanyGroup={focusedCopperCompany}
+          onSelectMineOnMap={handleSelectCopperMineFromDirectory}
+          onFilterCompanyOnMap={handleNavigateToCopperMapWithCompany}
+        />
+      )}
+
+      {activeCommodity === 'Cu' && activePage === 'valuation' && (
+        <CopperValuationPage
+          snapshot={snapshot}
+          onOpenCompanyProfile={handleOpenCopperCompanyProfile}
+          onFilterCompanyOnMap={handleNavigateToCopperMapWithCompany}
+        />
+      )}
+
+      {activeCommodity === 'Cu' && activePage === 'disruptions' && (
+        <CopperDisruptionPage
+          onSelectMineOnMap={handleSelectCopperMineFromDirectory}
+          onOpenCompanyProfile={handleOpenCopperCompanyProfile}
+        />
+      )}
+
+      {activeCommodity === 'Cu' && activePage === 'chain' && (
+        <CopperChainPage
+          onNavigateToMapWithCompany={handleNavigateToCopperMapWithCompany}
         />
       )}
 

@@ -1,18 +1,54 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import maplibregl, { type GeoJSONSource, type StyleSpecification } from 'maplibre-gl';
+import maplibregl, {
+  type GeoJSONSource,
+  type StyleSpecification,
+} from 'maplibre-gl';
+import type {
+  CopperCostTier,
+  CopperMarketSegment,
+  CopperMine,
+  CopperProcessType,
+  CopperRegion,
+  CopperThematicLayer,
+} from '../types/copper';
+import type { JurisdictionRisk, MapMode, ProjectionMode } from '../types/mine';
 import {
-  COPPER_BELTS,
+  buildCopperBeltsGeoJSON,
+  COPPER_CAMERA_PRESETS,
+  COPPER_COMPANY_GROUPS,
   COPPER_MINES,
-  type CopperMine,
+  COPPER_REGIONS,
+  COPPER_SEGMENTS,
+  getCopperCostTier,
+  getCopperCostTierColor,
+  getCopperRiskColor,
+  getCopperSegmentColor,
 } from '../data/copperMines';
-import type { MapMode } from '../types/mine';
+import { COPPER_DISRUPTION_MAP_BY_MINE } from '../data/copperDisruptions';
+import { LB_PER_TONNE } from '../utils/copperValuationEngine';
 
 interface CopperAtlasViewProps {
   spotCopperUsdTon: number;
-  fxUsdCny: number;
+  mapMode: MapMode;
+  thematicLayer: CopperThematicLayer;
+  showBelts: boolean;
+  projection: ProjectionMode;
+  selectedCompany: string;
+  selectedMine: CopperMine | null;
+  flyToRequest: {
+    center: [number, number];
+    zoom: number;
+    pitch?: number;
+    bearing?: number;
+    nonce: number;
+  } | null;
+  onCompanyChange: (company: string) => void;
+  onSelectMine: (mine: CopperMine | null) => void;
+  onFlyToPitSatellite: (mine: CopperMine) => void;
+  onOpenCompanyProfile: (companyGroup: string) => void;
 }
 
-type CopperTab = 'map' | 'tcrc';
+type CuSortKey = 'output' | 'c1' | 'grade' | 'reserves';
 
 function buildCopperMapStyle(mode: MapMode): StyleSpecification {
   if (mode === 'satellite') {
@@ -50,19 +86,13 @@ function buildCopperMapStyle(mode: MapMode): StyleSpecification {
           id: 'sat-fallback',
           type: 'raster',
           source: 'esriSatFallback',
-          paint: {
-            'raster-saturation': -0.15,
-            'raster-contrast': 0.04,
-          },
+          paint: { 'raster-saturation': -0.15, 'raster-contrast': 0.04 },
         },
         {
           id: 'sat',
           type: 'raster',
           source: 'esriSat',
-          paint: {
-            'raster-saturation': -0.15,
-            'raster-contrast': 0.04,
-          },
+          paint: { 'raster-saturation': -0.15, 'raster-contrast': 0.04 },
         },
         {
           id: 'lbl',
@@ -137,737 +167,1288 @@ function buildCopperMapStyle(mode: MapMode): StyleSpecification {
   };
 }
 
-function getCuMarkerColor(mine: CopperMine): string {
-  if (mine.status === '违宪停产封存') return '#8F3A2F';
-  if (mine.isChineseBacked) return '#9A742B';
-  return '#2F6655';
+function getCuLayerColor(
+  mine: CopperMine,
+  layer: CopperThematicLayer
+): string {
+  if (mine.status === '违宪停产封存' && layer !== 'segment') return '#8F3A2F';
+  if (layer === 'risk') return getCopperRiskColor(mine.jurisdictionRisk);
+  if (layer === 'segment') return getCopperSegmentColor(mine.marketSegment);
+  if (layer === 'disruption') {
+    const shock = COPPER_DISRUPTION_MAP_BY_MINE[mine.id];
+    if (!shock) return '#9E998E';
+    return shock.annualDeltaKt >= 0 ? '#2F6655' : '#8F3A2F';
+  }
+  return getCopperCostTierColor(getCopperCostTier(mine.c1UsdPerLb));
 }
 
 export function CopperAtlasView({
   spotCopperUsdTon,
-  fxUsdCny,
+  mapMode,
+  thematicLayer,
+  showBelts,
+  projection,
+  selectedCompany,
+  selectedMine,
+  flyToRequest,
+  onCompanyChange,
+  onSelectMine,
+  onFlyToPitSatellite,
+  onOpenCompanyProfile,
 }: CopperAtlasViewProps) {
-  const [subTab, setSubTab] = useState<CopperTab>('map');
-  const [mapMode, setMapMode] = useState<MapMode>('terrain');
-  const [regionFilter, setRegionFilter] = useState<string>('ALL');
-  const [onlyChinese, setOnlyChinese] = useState<boolean>(false);
-  const [sortBy, setSortBy] = useState<'output' | 'c1' | 'grade'>('output');
-  const [selectedMine, setSelectedMine] = useState<CopperMine | null>(
-    COPPER_MINES.find((m) => m.id === 'kamoa-kakula') ?? COPPER_MINES[0]
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedSegment, setSelectedSegment] = useState<
+    CopperMarketSegment | 'ALL'
+  >('ALL');
+  const [selectedRegion, setSelectedRegion] = useState<CopperRegion | 'ALL'>(
+    'ALL'
   );
+  const [selectedProcess, setSelectedProcess] = useState<
+    CopperProcessType | 'ALL'
+  >('ALL');
+  const [selectedCostTier, setSelectedCostTier] = useState<
+    CopperCostTier | 'ALL'
+  >('ALL');
+  const [selectedRisk, setSelectedRisk] = useState<JurisdictionRisk | 'ALL'>(
+    'ALL'
+  );
+  const [sortBy, setSortBy] = useState<CuSortKey>('output');
+  const [localFlyRequest, setLocalFlyRequest] =
+    useState<CopperAtlasViewProps['flyToRequest']>(null);
 
   const filteredMines = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return COPPER_MINES.filter((m) => {
-      if (regionFilter !== 'ALL' && m.region !== regionFilter) return false;
-      if (onlyChinese && !m.isChineseBacked) return false;
+      if (selectedSegment !== 'ALL' && m.marketSegment !== selectedSegment) {
+        return false;
+      }
+      if (selectedCompany !== 'ALL') {
+        const isIvanhoeKamoa =
+          selectedCompany === 'Ivanhoe Mines' && m.id === 'cu-kamoa-kakula';
+        if (m.companyGroup !== selectedCompany && !isIvanhoeKamoa) {
+          return false;
+        }
+      }
+      if (selectedRegion !== 'ALL' && m.region !== selectedRegion) return false;
+      if (selectedProcess !== 'ALL' && m.processType !== selectedProcess) {
+        return false;
+      }
+      if (selectedRisk !== 'ALL' && m.jurisdictionRisk !== selectedRisk) {
+        return false;
+      }
+      if (
+        selectedCostTier !== 'ALL' &&
+        getCopperCostTier(m.c1UsdPerLb) !== selectedCostTier
+      ) {
+        return false;
+      }
+      if (q) {
+        const hay =
+          `${m.nameCn} ${m.nameEn} ${m.countryCn} ${m.countryEn} ${m.companyGroup} ${m.ticker} ${m.depositType} ${m.byProducts.join(' ')}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
       return true;
     }).sort((a, b) => {
       if (sortBy === 'output') return b.outputKt - a.outputKt;
       if (sortBy === 'c1') return a.c1UsdPerLb - b.c1UsdPerLb;
-      return b.gradePct - a.gradePct;
+      if (sortBy === 'grade') return b.gradePct - a.gradePct;
+      return b.reservesMt - a.reservesMt;
     });
-  }, [regionFilter, onlyChinese, sortBy]);
+  }, [
+    searchQuery,
+    selectedSegment,
+    selectedCompany,
+    selectedRegion,
+    selectedProcess,
+    selectedCostTier,
+    selectedRisk,
+    sortBy,
+  ]);
 
-  // --- TC/RC Smelter Cash Margin Simulator State ---
-  const [spotTcUsdDmt, setSpotTcUsdDmt] = useState<number>(8);
-  const [sulfuricAcidRmbTon, setSulfuricAcidRmbTon] = useState<number>(460);
-  const [freeMetalPremiumRmb, setFreeMetalPremiumRmb] = useState<number>(1150);
-  const [smeltingOpCostRmb, setSmeltingOpCostRmb] = useState<number>(2550);
+  const resetFilters = () => {
+    setSearchQuery('');
+    setSelectedSegment('ALL');
+    onCompanyChange('ALL');
+    setSelectedRegion('ALL');
+    setSelectedProcess('ALL');
+    setSelectedCostTier('ALL');
+    setSelectedRisk('ALL');
+  };
 
-  // 1 tonne cathode Cu requires ~3.85 dry metric tonnes of 26% Cu concentrate -> produces ~3.5t sulfuric acid
-  // Combined TC + RC revenue in USD per tonne cathode Cu = TC / 0.26 + RC_equiv (standard 10c/lb when TC=$100 -> 1:1 ratio => total USD/t Cu ≈ TC * 6.05)
-  const tcRcRevenueRmbPerTonCu = spotTcUsdDmt * 6.05 * fxUsdCny;
-  const acidRevenueRmbPerTonCu = sulfuricAcidRmbTon * 3.5;
-  const totalSmelterRevenueRmb =
-    tcRcRevenueRmbPerTonCu + acidRevenueRmbPerTonCu + freeMetalPremiumRmb;
-  const netSmelterCashMarginRmb = totalSmelterRevenueRmb - smeltingOpCostRmb;
+  const legendItems =
+    thematicLayer === 'c1'
+      ? [
+          { color: '#2F6655', label: '净C1 <$1.40/lb' },
+          { color: '#9A742B', label: '$1.40–$1.85/lb' },
+          { color: '#8F3A2F', label: '>$1.85/lb 或封存' },
+        ]
+      : thematicLayer === 'risk'
+        ? [
+            { color: '#2F6655', label: 'Tier-1 低风险' },
+            { color: '#9A742B', label: 'Tier-2 中等' },
+            { color: '#8F3A2F', label: 'Tier-3 高风险' },
+          ]
+        : thematicLayer === 'disruption'
+          ? [
+              { color: '#2F6655', label: '绿地/深井扩产增量' },
+              { color: '#8F3A2F', label: '违宪关停/干旱/岩爆冲击' },
+              { color: '#9E998E', label: '稳态运营铜矿' },
+            ]
+          : [
+              { color: '#9A742B', label: '中资 A/H 股上市' },
+              { color: '#2F6655', label: '海外上市铜巨头' },
+              { color: '#4D4B45', label: '智利国铜 Codelco' },
+            ];
+
+  const totalActiveKt = filteredMines.reduce(
+    (acc, m) => acc + (m.status === '违宪停产封存' ? 0 : m.outputKt),
+    0
+  );
 
   return (
-    <div className="fixed top-12 right-0 bottom-0 left-0 overflow-hidden bg-[var(--bg-paper)]">
-      {/* Sub-Header Bar for Copper Module */}
-      <div className="flex h-10 items-center justify-between border-b border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 text-xs">
-        <div className="flex items-center gap-4">
-          <span className="font-mono-num text-[10.5px] font-bold tracking-wider text-[var(--copper-green)]">
-            CU·ATLAS · 全球主力铜矿与冶炼博弈专题
-          </span>
-          <div className="flex items-center gap-2 border-l border-[var(--border-strong)] pl-3">
-            <button
-              type="button"
-              onClick={() => setSubTab('map')}
-              className={`px-2.5 py-0.5 font-semibold transition ${
-                subTab === 'map'
-                  ? 'bg-[var(--ink-primary)] text-[var(--bg-surface)]'
-                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-              }`}
-            >
-              全球旗舰铜矿图谱 ({COPPER_MINES.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setSubTab('tcrc')}
-              className={`px-2.5 py-0.5 font-semibold transition ${
-                subTab === 'tcrc'
-                  ? 'bg-[var(--ink-primary)] text-[var(--bg-surface)]'
-                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-              }`}
-            >
-              火法/湿法产业链 &amp; TC/RC 冶炼盈亏沙盘
-            </button>
+    <div className="relative h-full w-full overflow-hidden">
+      {/* Center Full-Screen WebGL Copper Map */}
+      <CopperMapCanvas
+        mines={filteredMines}
+        selectedMine={selectedMine}
+        mapMode={mapMode}
+        thematicLayer={thematicLayer}
+        showBelts={showBelts}
+        projection={projection}
+        flyToRequest={flyToRequest ?? localFlyRequest}
+        onSelectMine={(m) => {
+          onSelectMine(m);
+          setLocalFlyRequest({
+            center: m.coordinates,
+            zoom: mapMode === 'satellite' ? m.pitZoom : 4.8,
+            pitch: mapMode === 'satellite' ? 42 : 14,
+            nonce: Date.now(),
+          });
+        }}
+      />
+
+      {/* Left Collapsible Financial Terminal Sidebar */}
+      {sidebarCollapsed ? (
+        <button
+          type="button"
+          onClick={() => setSidebarCollapsed(false)}
+          className="fixed top-16 left-3 z-20 border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono-num text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-active)]"
+        >
+          展开铜矿索引 [{filteredMines.length}] →
+        </button>
+      ) : (
+        <aside className="fixed top-12 bottom-0 left-0 z-20 flex w-[314px] flex-col border-r border-[var(--border-strong)] bg-[var(--bg-surface)]">
+          <div className="border-b border-[var(--border-strong)] bg-[var(--bg-paper)] px-3 py-2.5">
+            <div className="flex items-center justify-between">
+              <span className="font-mono-num text-[10px] font-semibold tracking-wider text-[var(--copper-green)] uppercase">
+                CU·INDEX · {filteredMines.length}/{COPPER_MINES.length} 矿 ·{' '}
+                {(totalActiveKt / 10).toFixed(0)}万t
+              </span>
+              <div className="flex items-center gap-2 text-[10.5px]">
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                >
+                  重置
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSidebarCollapsed(true)}
+                  className="font-mono-num text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                  title="折叠侧栏扩大地图"
+                >
+                  [←]
+                </button>
+              </div>
+            </div>
+
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="搜索铜矿、国家、矿企、伴生金钼钴..."
+              className="mt-1.5 w-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs text-[var(--ink-primary)] placeholder-[var(--ink-faint)] focus:border-[var(--ink-primary)] focus:outline-none"
+            />
+
+            {/* Segment Strip */}
+            <div className="mt-1.5 grid grid-cols-4 border border-[var(--border-subtle)] text-[10px]">
+              {COPPER_SEGMENTS.map((seg, i) => (
+                <button
+                  key={seg.key}
+                  type="button"
+                  onClick={() => {
+                    setSelectedSegment(seg.key);
+                    onCompanyChange('ALL');
+                  }}
+                  className={`py-1 font-medium transition ${
+                    i > 0 ? 'border-l border-[var(--border-subtle)]' : ''
+                  } ${
+                    selectedSegment === seg.key
+                      ? 'bg-[var(--ink-primary)] text-[var(--bg-surface)]'
+                      : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)]'
+                  }`}
+                >
+                  {seg.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Compact Multi-Dimensional Filter Grid */}
+            <div className="mt-1.5 grid grid-cols-2 gap-1 text-[10.5px]">
+              <select
+                value={selectedCompany}
+                onChange={(e) => onCompanyChange(e.target.value)}
+                className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-1 focus:outline-none"
+              >
+                <option value="ALL">全部母公司 (28)</option>
+                {COPPER_COMPANY_GROUPS.map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+                {!COPPER_COMPANY_GROUPS.includes('Ivanhoe Mines') && (
+                  <option value="Ivanhoe Mines">Ivanhoe Mines</option>
+                )}
+              </select>
+
+              <select
+                value={selectedRegion}
+                onChange={(e) =>
+                  setSelectedRegion(e.target.value as CopperRegion | 'ALL')
+                }
+                className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-1 focus:outline-none"
+              >
+                {COPPER_REGIONS.map((r) => (
+                  <option key={r.key} value={r.key}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={selectedProcess}
+                onChange={(e) =>
+                  setSelectedProcess(
+                    e.target.value as CopperProcessType | 'ALL'
+                  )
+                }
+                className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-1 focus:outline-none"
+              >
+                <option value="ALL">全部选冶路线</option>
+                <option value="浮选铜精矿">浮选铜精矿 (火法)</option>
+                <option value="湿法阴极铜 (SX-EW)">湿法电积 (SX-EW)</option>
+                <option value="精矿 + 湿法联合">精矿 + 湿法联合</option>
+              </select>
+
+              <select
+                value={selectedCostTier}
+                onChange={(e) =>
+                  setSelectedCostTier(e.target.value as CopperCostTier | 'ALL')
+                }
+                className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-1 focus:outline-none"
+              >
+                <option value="ALL">全部 C1 成本分位</option>
+                <option value="low">低成本 (&lt;$1.40/lb)</option>
+                <option value="mid">中等 ($1.40–$1.85)</option>
+                <option value="high">高成本 (&gt;$1.85/lb)</option>
+              </select>
+
+              <select
+                value={selectedRisk}
+                onChange={(e) =>
+                  setSelectedRisk(e.target.value as JurisdictionRisk | 'ALL')
+                }
+                className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-1 focus:outline-none"
+              >
+                <option value="ALL">全部法域风险</option>
+                <option value="Tier-1">Tier-1 低风险法域</option>
+                <option value="Tier-2">Tier-2 中等法域</option>
+                <option value="Tier-3">Tier-3 高风险法域</option>
+              </select>
+
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as CuSortKey)}
+                className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-1 focus:outline-none"
+              >
+                <option value="output">排序: 年产铜规模</option>
+                <option value="c1">排序: 净 C1 成本最低</option>
+                <option value="grade">排序: 原矿铜品位最高</option>
+                <option value="reserves">排序: 铜金属储量最大</option>
+              </select>
+            </div>
           </div>
+
+          {/* Table Column Header */}
+          <div className="grid grid-cols-[1fr_52px_50px] border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1 text-[10px] font-medium text-[var(--ink-muted)]">
+            <span>矿山 / 所属集团</span>
+            <span className="text-right">
+              {sortBy === 'grade'
+                ? '品位'
+                : sortBy === 'reserves'
+                  ? '储量Mt'
+                  : '年产万t'}
+            </span>
+            <span className="text-right">C1/lb</span>
+          </div>
+
+          {/* High-Density Mine Rows */}
+          <div className="flex-1 divide-y divide-[var(--border-hairline)] overflow-y-auto">
+            {filteredMines.map((m, idx) => {
+              const isSelected = selectedMine?.id === m.id;
+              const barColor = getCuLayerColor(m, thematicLayer);
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectMine(m);
+                    setLocalFlyRequest({
+                      center: m.coordinates,
+                      zoom: mapMode === 'satellite' ? m.pitZoom : 4.8,
+                      pitch: mapMode === 'satellite' ? 42 : 14,
+                      nonce: Date.now(),
+                    });
+                  }}
+                  className={`relative grid w-full grid-cols-[1fr_52px_50px] items-center gap-1 px-3 py-1.5 text-left transition ${
+                    isSelected
+                      ? 'bg-[var(--bg-active)]'
+                      : 'hover:bg-[var(--bg-paper)]'
+                  }`}
+                >
+                  <span
+                    className="absolute top-0 bottom-0 left-0 w-[2.5px]"
+                    style={{ backgroundColor: barColor }}
+                  />
+                  <div className="min-w-0">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="font-mono-num text-[9.5px] text-[var(--ink-faint)]">
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
+                      <span className="truncate text-[11.5px] font-semibold text-[var(--ink-primary)]">
+                        {m.nameCn}
+                      </span>
+                    </div>
+                    <div className="truncate pl-4 text-[10px] text-[var(--ink-muted)]">
+                      {m.countryCn} · {m.companyGroup}
+                    </div>
+                  </div>
+                  <div className="text-right font-mono-num text-[11px] font-bold text-[var(--ink-primary)]">
+                    {sortBy === 'grade'
+                      ? `${m.gradePct.toFixed(2)}%`
+                      : sortBy === 'reserves'
+                        ? m.reservesMt.toFixed(1)
+                        : m.status === '违宪停产封存'
+                          ? '封存'
+                          : (m.outputKt / 10).toFixed(1)}
+                  </div>
+                  <div
+                    className="text-right font-mono-num text-[10.5px] font-semibold"
+                    style={{
+                      color: getCopperCostTierColor(
+                        getCopperCostTier(m.c1UsdPerLb)
+                      ),
+                    }}
+                  >
+                    ${m.c1UsdPerLb.toFixed(2)}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </aside>
+      )}
+
+      {/* Bottom Regional Camera Presets & Dynamic Thematic Legend */}
+      <div className="pointer-events-none fixed right-0 bottom-3 left-0 z-10 flex flex-col items-center gap-1.5 px-4">
+        <div className="pointer-events-auto hidden items-center divide-x divide-[var(--border-hairline)] border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 md:flex">
+          {COPPER_CAMERA_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() =>
+                setLocalFlyRequest({
+                  center: preset.center,
+                  zoom: preset.zoom,
+                  pitch: preset.pitch ?? 0,
+                  bearing: 0,
+                  nonce: Date.now(),
+                })
+              }
+              className="px-2.5 py-1 text-[10.5px] font-medium text-[var(--ink-secondary)] transition hover:bg-[var(--ink-primary)] hover:text-[var(--bg-surface)]"
+            >
+              {preset.label}
+            </button>
+          ))}
         </div>
 
-        <div className="flex items-center gap-3">
-          <span className="hidden font-mono-num text-[11px] text-[var(--ink-secondary)] md:inline">
-            基准铜价 <strong className="text-[var(--copper-green)]">${spotCopperUsdTon.toLocaleString()}/t</strong>
+        <div className="pointer-events-auto hidden items-center gap-3.5 border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 px-3.5 py-1 text-[10.5px] text-[var(--ink-secondary)] sm:flex">
+          <span className="font-medium text-[var(--ink-muted)]">
+            圆面积 = 年产铜规模
           </span>
-          {subTab === 'map' && (
-            <div className="flex border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[11px]">
-              <button
-                type="button"
-                onClick={() => setMapMode('terrain')}
-                className={`px-2 py-0.5 ${
-                  mapMode === 'terrain'
-                    ? 'bg-[var(--ink-primary)] text-[var(--bg-surface)]'
-                    : ''
-                }`}
-              >
-                地形图
-              </button>
-              <button
-                type="button"
-                onClick={() => setMapMode('satellite')}
-                className={`border-l border-[var(--border-strong)] px-2 py-0.5 ${
-                  mapMode === 'satellite'
-                    ? 'bg-[var(--ink-primary)] text-[var(--bg-surface)]'
-                    : ''
-                }`}
-              >
-                卫星图
-              </button>
-            </div>
+          <span className="h-3 w-[1px] bg-[var(--border-hairline)]" />
+          {legendItems.map((item) => (
+            <span key={item.label} className="flex items-center gap-1.5">
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: item.color }}
+              />
+              <span>{item.label}</span>
+            </span>
+          ))}
+          {showBelts && (
+            <>
+              <span className="hidden h-3 w-[1px] bg-[var(--border-hairline)] xl:inline-block" />
+              <span className="hidden items-center gap-1.5 xl:flex">
+                <span className="inline-block h-2 w-3 border border-dashed border-[#2F6655] bg-[#2F6655]/15" />
+                <span>全球六大铜成矿带 (点击查看地质特征)</span>
+              </span>
+            </>
           )}
         </div>
       </div>
 
-      {/* VIEW A: 3-Column Interactive Copper Mine Atlas */}
-      {subTab === 'map' ? (
-        <div className="relative h-[calc(100%-2.5rem)] w-full">
-          {/* Left Compact Terminal Index */}
-          <aside className="absolute top-0 bottom-0 left-0 z-20 flex w-[288px] flex-col border-r border-[var(--border-strong)] bg-[var(--bg-surface)]">
-            <div className="space-y-2 border-b border-[var(--border-strong)] bg-[var(--bg-paper)] p-3 text-[11px]">
-              <div className="flex items-center justify-between">
-                <select
-                  value={regionFilter}
-                  onChange={(e) => setRegionFilter(e.target.value)}
-                  className="border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] outline-none"
-                >
-                  <option value="ALL">全部成矿区 ({COPPER_MINES.length})</option>
-                  <option value="拉美安第斯">拉美安第斯带</option>
-                  <option value="中非铜钴带">中非高品位铜钴带</option>
-                  <option value="中国及周边">中国及周边斑岩带</option>
-                  <option value="北美与亚太">北美与亚太</option>
-                </select>
-
-                <label className="flex cursor-pointer items-center gap-1 text-[10.5px]">
-                  <input
-                    type="checkbox"
-                    checked={onlyChinese}
-                    onChange={(e) => setOnlyChinese(e.target.checked)}
-                    className="accent-[var(--ink-primary)]"
-                  />
-                  <span>仅看中资控股</span>
-                </label>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-[1fr_54px_50px] border-b border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-1.5 text-[10px] font-semibold text-[var(--ink-secondary)]">
-              <span>铜矿 / 控股主体</span>
-              <button
-                type="button"
-                onClick={() => setSortBy(sortBy === 'output' ? 'grade' : 'output')}
-                className="text-right underline"
-              >
-                {sortBy === 'grade' ? '品位%' : '年产(万t)'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setSortBy('c1')}
-                className="text-right hover:text-[var(--ink-primary)]"
-              >
-                C1($/lb)
-              </button>
-            </div>
-
-            <div className="flex-1 divide-y divide-[var(--border-hairline)] overflow-y-auto">
-              {filteredMines.map((m, i) => {
-                const isSel = selectedMine?.id === m.id;
-                const color = getCuMarkerColor(m);
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setSelectedMine(m)}
-                    className={`relative grid w-full grid-cols-[1fr_54px_50px] items-center gap-1 px-3 py-1.5 text-left transition ${
-                      isSel
-                        ? 'bg-[var(--bg-active)]'
-                        : 'hover:bg-[var(--bg-paper)]'
-                    }`}
-                  >
-                    <span
-                      className="absolute top-0 bottom-0 left-0 w-[2px]"
-                      style={{ backgroundColor: color }}
-                    />
-                    <div className="min-w-0">
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="font-mono-num text-[9.5px] text-[var(--ink-faint)]">
-                          {String(i + 1).padStart(2, '0')}
-                        </span>
-                        <span className="truncate text-[11.5px] font-semibold text-[var(--ink-primary)]">
-                          {m.nameCn}
-                        </span>
-                      </div>
-                      <div className="truncate pl-4 text-[10px] text-[var(--ink-muted)]">
-                        {m.countryCn} · {m.companyGroup}
-                      </div>
-                    </div>
-                    <div className="text-right font-mono-num text-[11px] font-bold text-[var(--ink-primary)]">
-                      {sortBy === 'grade'
-                        ? `${m.gradePct.toFixed(2)}%`
-                        : (m.outputKt / 10).toFixed(1)}
-                    </div>
-                    <div className="text-right font-mono-num text-[10.5px] font-semibold text-[var(--copper-green)]">
-                      ${m.c1UsdPerLb.toFixed(2)}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </aside>
-
-          {/* Center WebGL Map */}
-          <CopperMapCanvas
-            mines={filteredMines}
-            selectedMine={selectedMine}
-            mapMode={mapMode}
-            onSelectMine={setSelectedMine}
-          />
-
-          {/* Bottom Legend */}
-          <div className="pointer-events-none absolute right-0 bottom-3 left-0 z-10 flex justify-center">
-            <div className="pointer-events-auto hidden items-center gap-4 border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 px-3.5 py-1 text-[10.5px] text-[var(--ink-secondary)] md:flex">
-              <span>圆点面积 = 年产铜金属量</span>
-              <span>|</span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#9A742B]" />
-                <span>中资控股/主导铜矿</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#2F6655]" />
-                <span>海外矿业巨头</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#8F3A2F]" />
-                <span>违宪停产黑天鹅 (Cobre Panamá)</span>
-              </span>
-            </div>
-          </div>
-
-          {/* Right Copper Dossier */}
-          {selectedMine && (
-            <aside className="absolute top-0 right-0 bottom-0 z-20 flex w-[356px] flex-col border-l border-[var(--border-strong)] bg-[var(--bg-surface)]">
-              <div className="border-b border-[var(--border-strong)] bg-[var(--bg-paper)] px-5 py-3.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono-num text-[10px] font-semibold text-[var(--copper-green)]">
-                    {selectedMine.companyGroup} · {selectedMine.ticker}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedMine(null)}
-                    className="font-mono-num text-xs text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
-                  >
-                    [×]
-                  </button>
-                </div>
-                <h2 className="font-serif-editorial mt-1 text-lg font-bold text-[var(--ink-primary)]">
-                  {selectedMine.nameCn}
-                </h2>
-                <div className="mt-0.5 flex items-center justify-between text-[11px] text-[var(--ink-secondary)]">
-                  <span>
-                    {selectedMine.nameEn} · {selectedMine.countryCn}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setMapMode('satellite')}
-                    className="border border-[var(--ink-primary)] bg-[var(--ink-primary)] px-2 py-0.5 text-[10px] text-[var(--bg-surface)] hover:bg-[var(--copper-green)]"
-                  >
-                    卫星俯瞰矿坑
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex-1 divide-y divide-[var(--border-hairline)] overflow-y-auto px-5 text-xs">
-                <section className="grid grid-cols-2 divide-x divide-[var(--border-hairline)] py-4">
-                  <div className="pr-3">
-                    <div className="text-[10px] text-[var(--ink-muted)]">
-                      年产铜金属 (100% 口径)
-                    </div>
-                    <div className="mt-1 font-mono-num text-2xl font-bold text-[var(--ink-primary)]">
-                      {(selectedMine.outputKt / 10).toFixed(1)}{' '}
-                      <span className="text-xs font-normal">万吨</span>
-                    </div>
-                    <div className="mt-1 font-mono-num text-[10.5px] text-[var(--ink-secondary)]">
-                      权益 {selectedMine.equityPct}% ≈{' '}
-                      <strong className="text-[var(--mineral-gold)]">
-                        {((selectedMine.outputKt / 10) * (selectedMine.equityPct / 100)).toFixed(1)}万t
-                      </strong>
-                    </div>
-                  </div>
-                  <div className="pl-3">
-                    <div className="text-[10px] text-[var(--ink-muted)]">
-                      净现金成本 (C1 Cost)
-                    </div>
-                    <div className="mt-1 font-mono-num text-2xl font-bold text-[var(--copper-green)]">
-                      ${selectedMine.c1UsdPerLb.toFixed(2)}
-                      <span className="text-xs font-normal text-[var(--ink-muted)]">/lb</span>
-                    </div>
-                    <div className="mt-1 font-mono-num text-[10.5px] text-[var(--ink-secondary)]">
-                      ≈ ${Math.round(selectedMine.c1UsdPerLb * 2204.62).toLocaleString()}/t Cu
-                    </div>
-                  </div>
-                </section>
-
-                <section className="py-3.5">
-                  <table className="w-full border-collapse text-[11px]">
-                    <tbody className="divide-y divide-[var(--border-hairline)]">
-                      <tr>
-                        <td className="py-1.5 text-[var(--ink-muted)]">运营状态</td>
-                        <td className="py-1.5 text-right font-semibold text-[var(--ink-primary)]">
-                          {selectedMine.status}
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="py-1.5 text-[var(--ink-muted)]">原矿铜入选品位</td>
-                        <td className="py-1.5 text-right font-mono-num font-bold text-[var(--mineral-gold)]">
-                          {selectedMine.gradePct.toFixed(2)}% Cu
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="py-1.5 text-[var(--ink-muted)]">证实铜金属储量</td>
-                        <td className="py-1.5 text-right font-mono-num font-semibold">
-                          {selectedMine.reservesMt.toFixed(1)} 百万吨 ({(selectedMine.reservesMt * 100).toFixed(0)}万吨)
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="py-1.5 text-[var(--ink-muted)]">产品与选冶工艺</td>
-                        <td className="py-1.5 text-right font-medium">
-                          {selectedMine.processType}
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="py-1.5 text-[var(--ink-muted)]">核心伴生副产</td>
-                        <td className="py-1.5 text-right">
-                          {selectedMine.byProducts.length > 0
-                            ? selectedMine.byProducts.join(' / ')
-                            : '纯铜为主'}
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </section>
-
-                <section className="py-3.5">
-                  <h3 className="text-[11px] font-bold text-[var(--ink-primary)]">
-                    资产基因与产业地位
-                  </h3>
-                  <p className="mt-1.5 text-[11.5px] leading-relaxed text-[var(--ink-secondary)]">
-                    {selectedMine.summary}
-                  </p>
-                </section>
-
-                <section className="py-3.5">
-                  <h3 className="text-[11px] font-bold text-[var(--iron-rust)]">
-                    核心边际催化 / 供给约束风向标
-                  </h3>
-                  <p className="mt-1.5 text-[11.5px] leading-relaxed text-[var(--ink-secondary)]">
-                    {selectedMine.keyRiskOrCatalyst}
-                  </p>
-                </section>
-              </div>
-            </aside>
-          )}
-        </div>
-      ) : (
-        /* VIEW B: Copper Dual-Route Schematic & Spot TC/RC Smelter Cash Margin Sandbox */
-        <div className="h-[calc(100%-2.5rem)] overflow-y-auto px-6 py-6">
-          <div className="mx-auto max-w-[1140px] space-y-8">
-            {/* Dual Route Process SVG */}
-            <section className="border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5">
-              <div className="font-mono-num text-[10px] font-semibold tracking-widest text-[var(--copper-green)]">
-                COPPER VALUE CHAIN · PYROMETALLURGY (TC/RC) vs. HYDROMETALLURGY (SX-EW)
-              </div>
-              <h2 className="font-serif-editorial mt-0.5 text-lg font-bold text-[var(--ink-primary)]">
-                铜与黄金的核心产业差异：火法精矿冶炼瓶颈（~80%）vs 湿法直产阴极铜（~20%）
-              </h2>
-              <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-                黄金矿山直接产出合质金，冶炼费微不足道；而全球 80% 的矿产铜需先选出含铜 25%–30% 的铜精矿，跨洋运往中国等火法冶炼厂赚取粗炼/精炼费（TC/RC）。当上游矿山资本开支不足（或巴拿马大矿停产）撞上中游冶炼产能扩张时，现货 TC/RC 崩塌便成为全产业链最敏锐的紧缺信号。
-              </p>
-
-              <div className="mt-4 overflow-x-auto">
-                <svg viewBox="0 0 1000 175" className="w-full min-w-[700px]">
-                  {/* Route 1: Sulfide -> Concentrate -> Smelter */}
-                  <text x="12" y="18" fill="#2F6655" fontSize="10.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-                    主流路线 (~80% 供给)：原生硫化铜矿 → 浮选铜精矿 → 火法闪速熔炼 + 电解精炼
-                  </text>
-                  <rect x="12" y="26" width="195" height="52" fill="#E2ECE8" stroke="#2F6655" strokeWidth="1.2" />
-                  <text x="110" y="48" textAnchor="middle" fill="#1A1A18" fontSize="11.5" fontWeight="700">
-                    硫化矿磨矿浮选
-                  </text>
-                  <text x="110" y="65" textAnchor="middle" fill="#2F6655" fontSize="10">
-                    产出铜精矿 (含铜 25%–30%)
-                  </text>
-
-                  <line x1="207" y1="52" x2="258" y2="52" stroke="#1A1A18" strokeWidth="1.4" />
-                  <text x="232" y="45" textAnchor="middle" fill="#8F3A2F" fontSize="9.5" fontWeight="700">
-                    TC/RC 博弈
-                  </text>
-
-                  <rect x="260" y="26" width="235" height="52" fill="#EFE4CE" stroke="#9A742B" strokeWidth="1.3" />
-                  <text x="377" y="48" textAnchor="middle" fill="#1A1A18" fontSize="11.5" fontWeight="700">
-                    火法粗炼 (冰铜/粗铜) + 电解精炼
-                  </text>
-                  <text x="377" y="65" textAnchor="middle" fill="#9A742B" fontSize="10">
-                    副产：每吨铜产出 ~3.5吨硫酸 + 阳极泥金银
-                  </text>
-
-                  <line x1="495" y1="52" x2="545" y2="88" stroke="#1A1A18" strokeWidth="1.4" />
-
-                  {/* Route 2: Oxide -> SX-EW */}
-                  <text x="12" y="106" fill="#4D4B45" fontSize="10.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-                    第二路线 (~20% 供给)：表层氧化铜矿 → 硫酸堆浸 — 溶剂萃取 — 电积 (SX-EW，绕开火法冶炼厂)
-                  </text>
-                  <rect x="12" y="114" width="483" height="46" fill="#FBF9F4" stroke="#4D4B45" strokeWidth="1.1" />
-                  <text x="253" y="135" textAnchor="middle" fill="#1A1A18" fontSize="11.5" fontWeight="600">
-                    矿山现场稀硫酸喷淋堆浸 → 萃取富集铜离子 → 电积槽直接产出阴极铜板
-                  </text>
-                  <text x="253" y="151" textAnchor="middle" fill="#7C786E" fontSize="9.5">
-                    代表：刚果金 TFM/KFM 氧化矿、美国 Morenci、智利阿塔卡马表层矿（老矿表层氧化带渐趋枯竭）
-                  </text>
-
-                  <line x1="495" y1="137" x2="545" y2="102" stroke="#4D4B45" strokeWidth="1.3" />
-
-                  {/* Convergence: Cathode -> End Demand */}
-                  <rect x="548" y="62" width="175" height="68" fill="#1A1A18" />
-                  <text x="635" y="90" textAnchor="middle" fill="#FBF9F4" fontSize="12" fontWeight="700">
-                    标准阴极铜 (99.99% Cu)
-                  </text>
-                  <text x="635" y="109" textAnchor="middle" fill="#EFE4CE" fontSize="10" fontFamily="JetBrains Mono, monospace">
-                    LME / SHFE / COMEX 交割
-                  </text>
-
-                  <line x1="723" y1="96" x2="758" y2="96" stroke="#1A1A18" strokeWidth="1.4" />
-
-                  <rect x="760" y="34" width="228" height="122" fill="#FBF9F4" stroke="#1A1A18" strokeWidth="1.2" />
-                  <text x="774" y="56" fill="#1A1A18" fontSize="11.5" fontWeight="700">
-                    下游终端需求结构 (铜材加工)
-                  </text>
-                  <text x="774" y="76" fill="#2F6655" fontSize="10.5" fontWeight="600">
-                    • 电力电网与风光电缆 (~46%)
-                  </text>
-                  <text x="774" y="95" fill="#4D4B45" fontSize="10.5">
-                    • 家电空调铜管与建筑 (~28%)
-                  </text>
-                  <text x="774" y="114" fill="#9A742B" fontSize="10.5" fontWeight="600">
-                    • 新能源车 / 充电桩 / 锂电铜箔 (~15%)
-                  </text>
-                  <text x="774" y="133" fill="#1A1A18" fontSize="10.5" fontWeight="600">
-                    • AI 算力数据中心与高速铜缆 (~11%)
-                  </text>
-                </svg>
-              </div>
-            </section>
-
-            {/* Interactive Copper Smelter TC/RC Cash Margin Simulator */}
-            <section className="grid grid-cols-1 gap-6 border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 lg:grid-cols-[360px_1fr]">
-              <div className="space-y-4 text-xs">
-                <div>
-                  <div className="font-mono-num text-[10px] font-semibold tracking-widest text-[var(--mineral-gold)]">
-                    SMELTER BREAK-EVEN SANDBOX
-                  </div>
-                  <h3 className="font-serif-editorial text-base font-bold text-[var(--ink-primary)]">
-                    中国火法铜冶炼厂单吨现金毛利推演沙盘
-                  </h3>
-                  <p className="mt-1 text-[11px] text-[var(--ink-secondary)]">
-                    定量回答行业经典困惑：为何现货 TC 跌破 $10/吨甚至转负时，国内大型冶炼厂仍未大规模停炉？秘密在于硫酸涨价与游离金属回收补贴！
-                  </p>
-                </div>
-
-                <div>
-                  <div className="flex justify-between">
-                    <span>铜精矿加工费 TC ($/干吨精矿)</span>
-                    <strong className="font-mono-num text-[var(--mineral-gold)]">
-                      ${spotTcUsdDmt}/dmt
-                    </strong>
-                  </div>
-                  <input
-                    type="range"
-                    min={-15}
-                    max={90}
-                    step={5}
-                    value={spotTcUsdDmt}
-                    onChange={(e) => setSpotTcUsdDmt(Number(e.target.value))}
-                    className="atlas-range mt-2 w-full"
-                  />
-                  <div className="mt-0.5 flex justify-between font-mono-num text-[9.5px] text-[var(--ink-muted)]">
-                    <span>-$15 (极度紧缺)</span>
-                    <span>$40</span>
-                    <span>$90 (宽松)</span>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex justify-between">
-                    <span>副产硫酸出厂价 (元/吨 · 吨铜产3.5t酸)</span>
-                    <strong className="font-mono-num text-[var(--copper-green)]">
-                      ¥{sulfuricAcidRmbTon}/t
-                    </strong>
-                  </div>
-                  <input
-                    type="range"
-                    min={80}
-                    max={850}
-                    step={20}
-                    value={sulfuricAcidRmbTon}
-                    onChange={(e) => setSulfuricAcidRmbTon(Number(e.target.value))}
-                    className="atlas-range mt-2 w-full"
-                  />
-                </div>
-
-                <div>
-                  <div className="flex justify-between">
-                    <span>游离铜及金银综合回收溢价 (元/吨铜)</span>
-                    <strong className="font-mono-num">¥{freeMetalPremiumRmb}</strong>
-                  </div>
-                  <input
-                    type="range"
-                    min={500}
-                    max={2000}
-                    step={100}
-                    value={freeMetalPremiumRmb}
-                    onChange={(e) => setFreeMetalPremiumRmb(Number(e.target.value))}
-                    className="atlas-range mt-2 w-full"
-                  />
-                </div>
-
-                <div>
-                  <div className="flex justify-between">
-                    <span>粗炼+电解完全现金加工成本 (元/吨铜)</span>
-                    <strong className="font-mono-num">¥{smeltingOpCostRmb}</strong>
-                  </div>
-                  <input
-                    type="range"
-                    min={2000}
-                    max={3400}
-                    step={100}
-                    value={smeltingOpCostRmb}
-                    onChange={(e) => setSmeltingOpCostRmb(Number(e.target.value))}
-                    className="atlas-range mt-2 w-full"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-col justify-between border-t border-[var(--border-hairline)] pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
-                <div>
-                  <div className="text-xs font-bold text-[var(--ink-primary)]">
-                    单吨阴极铜冶炼现金收支拆解 (元 / 吨阴极铜)
-                  </div>
-
-                  <div className="mt-4 grid grid-cols-2 gap-4 border-y border-[var(--border-strong)] py-3 sm:grid-cols-4">
-                    <div>
-                      <div className="text-[10px] text-[var(--ink-muted)]">
-                        1. TC/RC 加工费收入
-                      </div>
-                      <div className="mt-0.5 font-mono-num text-base font-bold">
-                        ¥{Math.round(tcRcRevenueRmbPerTonCu).toLocaleString()}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-[var(--ink-muted)]">
-                        2. 副产硫酸收入 (3.5t)
-                      </div>
-                      <div className="mt-0.5 font-mono-num text-base font-bold text-[var(--copper-green)]">
-                        +¥{Math.round(acidRevenueRmbPerTonCu).toLocaleString()}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-[var(--ink-muted)]">
-                        3. 游离金属回收溢价
-                      </div>
-                      <div className="mt-0.5 font-mono-num text-base font-bold text-[var(--mineral-gold)]">
-                        +¥{freeMetalPremiumRmb.toLocaleString()}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] font-semibold text-[var(--ink-primary)]">
-                        单吨冶炼净现金毛利
-                      </div>
-                      <div
-                        className="mt-0.5 font-mono-num text-xl font-bold"
-                        style={{
-                          color: netSmelterCashMarginRmb >= 0 ? '#2F6655' : '#8F3A2F',
-                        }}
-                      >
-                        {netSmelterCashMarginRmb >= 0 ? '+' : ''}¥
-                        {Math.round(netSmelterCashMarginRmb).toLocaleString()}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-4 border-l-2 border-[var(--copper-green)] bg-[var(--bg-paper)] p-3.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                  <strong className="text-[var(--ink-primary)]">买方选股启示：</strong>
-                  在“矿紧冶炼宽”周期（TC 极低）中，利润几乎 100% 向上游高自给率纯矿山企业（如<strong>紫金矿业、洛阳钼业、西部矿业、五矿资源、金诚信</strong>）集中；而外购精矿占比较高的纯冶炼环节仅能依靠长单 TC 保护垫与磷肥化工景气拉动的硫酸副产价格维持微利现金流平衡。
-                </div>
-              </div>
-            </section>
-          </div>
-        </div>
+      {/* Right 2-Tab Institutional Copper Mine Dossier */}
+      {selectedMine && (
+        <CopperMineDossier
+          mine={selectedMine}
+          allMines={COPPER_MINES}
+          spotCopperUsdTon={spotCopperUsdTon}
+          onClose={() => onSelectMine(null)}
+          onFlyToPitSatellite={onFlyToPitSatellite}
+          onOpenCompanyProfile={onOpenCompanyProfile}
+        />
       )}
     </div>
   );
 }
 
+// ==================== Right 2-Tab Editorial Copper Mine Dossier ====================
+
+function CopperMineDossier({
+  mine,
+  allMines,
+  spotCopperUsdTon,
+  onClose,
+  onFlyToPitSatellite,
+  onOpenCompanyProfile,
+}: {
+  mine: CopperMine;
+  allMines: CopperMine[];
+  spotCopperUsdTon: number;
+  onClose: () => void;
+  onFlyToPitSatellite: (mine: CopperMine) => void;
+  onOpenCompanyProfile: (companyGroup: string) => void;
+}) {
+  const [tab, setTab] = useState<'fundamentals' | 'sensitivity'>(
+    'fundamentals'
+  );
+  const [simCopperTon, setSimCopperTon] = useState<number>(
+    spotCopperUsdTon || 12100
+  );
+  const [simTcUsdDmt, setSimTcUsdDmt] = useState<number>(15);
+
+  const equityKt = (mine.outputKt * mine.equityPct) / 100;
+  const tierColor = getCopperCostTierColor(getCopperCostTier(mine.c1UsdPerLb));
+
+  // Real cumulative C1 curve position across active copper mines
+  const curveStats = useMemo(() => {
+    const active = allMines
+      .filter((m) => m.outputKt > 0 && m.status !== '违宪停产封存')
+      .sort((a, b) => a.c1UsdPerLb - b.c1UsdPerLb);
+    let cum = 0;
+    let mineMidKt = 0;
+    const pts = active.map((m) => {
+      const start = cum;
+      cum += m.outputKt;
+      if (m.id === mine.id) mineMidKt = (start + cum) / 2;
+      return { mine: m, start, end: cum };
+    });
+    const percentile =
+      cum > 0 && mine.status !== '违宪停产封存'
+        ? Math.round((mineMidKt / cum) * 100)
+        : null;
+    return { pts, totalKt: cum, percentile };
+  }, [allMines, mine]);
+
+  // Sensitivity Calculations (baseline C1 assumes ~$60/dmt benchmark TC for concentrate mines)
+  const concShare =
+    mine.processType === '浮选铜精矿'
+      ? 1.0
+      : mine.processType === '精矿 + 湿法联合'
+        ? 0.65
+        : 0.0;
+  const tcAdjUsdLb = concShare * ((simTcUsdDmt - 60) / 10) * 0.0274;
+  const effAiscLb = Math.max(0.2, mine.aiscUsdPerLb + tcAdjUsdLb);
+  const effAiscTon = Math.round(effAiscLb * LB_PER_TONNE);
+  const effC1Ton = Math.round((mine.c1UsdPerLb + tcAdjUsdLb) * LB_PER_TONNE);
+  const activeOutputTonnes =
+    mine.status === '违宪停产封存' ? 0 : mine.outputKt * 1000;
+  const preTaxFcf100UsdM =
+    ((simCopperTon - effAiscTon) * activeOutputTonnes) / 1_000_000;
+  const preTaxFcfEqUsdM = (preTaxFcf100UsdM * mine.equityPct) / 100;
+  const marginPct =
+    simCopperTon > 0 ? ((simCopperTon - effAiscTon) / simCopperTon) * 100 : 0;
+
+  return (
+    <aside className="fixed top-12 right-0 bottom-0 z-20 flex w-[364px] max-w-[92vw] flex-col border-l border-[var(--border-strong)] bg-[var(--bg-surface)]">
+      {/* Header */}
+      <div className="relative border-b border-[var(--border-strong)] bg-[var(--bg-paper)] px-5 pt-4 pb-3">
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute top-3.5 right-4 font-mono-num text-xs text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+        >
+          [×]
+        </button>
+
+        <div className="pr-8">
+          <button
+            type="button"
+            onClick={() => onOpenCompanyProfile(mine.companyGroup)}
+            className="font-mono-num text-[10px] font-semibold tracking-wider text-[var(--copper-green)] uppercase underline decoration-[var(--border-strong)] underline-offset-2 hover:text-[var(--ink-primary)]"
+          >
+            {mine.companyGroup} · {mine.ticker} →
+          </button>
+          <h2 className="font-serif-editorial mt-1 text-[19px] leading-snug font-bold text-[var(--ink-primary)]">
+            {mine.nameCn}
+          </h2>
+          <div className="mt-0.5 text-[11px] text-[var(--ink-secondary)]">
+            {mine.nameEn} · {mine.countryCn}
+          </div>
+        </div>
+
+        <div className="mt-2.5 flex items-center justify-between border-t border-[var(--border-hairline)] pt-2 text-[11px]">
+          <span className="font-mono-num text-[10px] text-[var(--ink-muted)]">
+            {Math.abs(mine.coordinates[1]).toFixed(3)}°
+            {mine.coordinates[1] >= 0 ? 'N' : 'S'},{' '}
+            {Math.abs(mine.coordinates[0]).toFixed(3)}°
+            {mine.coordinates[0] >= 0 ? 'E' : 'W'}
+          </span>
+          <button
+            type="button"
+            onClick={() => onFlyToPitSatellite(mine)}
+            className="border border-[var(--ink-primary)] bg-[var(--ink-primary)] px-2.5 py-1 text-[10.5px] font-medium text-[var(--bg-surface)] transition hover:border-[var(--copper-green)] hover:bg-[var(--copper-green)]"
+          >
+            卫星影像定位矿区
+          </button>
+        </div>
+      </div>
+
+      {/* 2 Sub-Tabs */}
+      <div className="grid grid-cols-2 border-b border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[11px]">
+        <button
+          type="button"
+          onClick={() => setTab('fundamentals')}
+          className={`py-2 font-semibold transition ${
+            tab === 'fundamentals'
+              ? 'border-b-2 border-[var(--ink-primary)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
+              : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+          }`}
+        >
+          基本面档案
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('sensitivity')}
+          className={`border-l border-[var(--border-subtle)] py-2 font-semibold transition ${
+            tab === 'sensitivity'
+              ? 'border-b-2 border-[var(--ink-primary)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
+              : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+          }`}
+        >
+          铜价与TC/RC敏感性
+        </button>
+      </div>
+
+      {tab === 'fundamentals' ? (
+        <div className="flex-1 divide-y divide-[var(--border-hairline)] overflow-y-auto px-5 text-xs">
+          {/* Editorial Hero Metrics */}
+          <section className="grid grid-cols-2 divide-x divide-[var(--border-hairline)] py-3.5">
+            <div className="pr-3">
+              <div className="text-[10px] text-[var(--ink-muted)]">
+                年产铜金属 (100% 口径)
+              </div>
+              <div className="mt-1 font-mono-num text-2xl font-bold text-[var(--ink-primary)]">
+                {mine.status === '违宪停产封存'
+                  ? '0.0'
+                  : (mine.outputKt / 10).toFixed(1)}{' '}
+                <span className="text-xs font-normal">万吨</span>
+              </div>
+              <div className="mt-0.5 font-mono-num text-[10.5px] text-[var(--ink-secondary)]">
+                {mine.status === '违宪停产封存' ? (
+                  <span className="text-[var(--iron-rust)]">
+                    停产前产能 {(mine.outputKt / 10).toFixed(0)}万吨/年
+                  </span>
+                ) : (
+                  <>
+                    权益 {mine.equityPct}% ≈{' '}
+                    <strong className="text-[var(--mineral-gold)]">
+                      {(equityKt / 10).toFixed(1)}万t
+                    </strong>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="pl-3">
+              <div className="text-[10px] text-[var(--ink-muted)]">
+                净现金成本 C1 / AISC
+              </div>
+              <div
+                className="mt-1 font-mono-num text-2xl font-bold"
+                style={{ color: tierColor }}
+              >
+                ${mine.c1UsdPerLb.toFixed(2)}
+                <span className="text-xs font-normal text-[var(--ink-muted)]">
+                  /lb
+                </span>
+              </div>
+              <div className="mt-0.5 font-mono-num text-[10.5px] text-[var(--ink-secondary)]">
+                AISC ${mine.aiscUsdPerLb.toFixed(2)}/lb ($
+                {Math.round(mine.aiscUsdPerLb * LB_PER_TONNE).toLocaleString()}
+                /t)
+              </div>
+            </div>
+          </section>
+
+          {/* Compact Technical Data Table */}
+          <section className="py-3">
+            <table className="w-full border-collapse text-[11px]">
+              <tbody className="divide-y divide-[var(--border-hairline)]">
+                <tr>
+                  <td className="py-1.5 text-[var(--ink-muted)]">运营状态</td>
+                  <td className="py-1.5 text-right font-semibold">
+                    {mine.status} · {mine.jurisdictionRisk}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-1.5 text-[var(--ink-muted)]">
+                    原矿铜入选品位
+                  </td>
+                  <td className="py-1.5 text-right font-mono-num font-bold text-[var(--mineral-gold)]">
+                    {mine.gradePct.toFixed(2)}% Cu
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-1.5 text-[var(--ink-muted)]">
+                    证实与概略铜储量 (P&P)
+                  </td>
+                  <td className="py-1.5 text-right font-mono-num font-semibold">
+                    {(mine.reservesMt * 100).toFixed(0)} 万吨 ({mine.reservesMt.toFixed(1)} Mt)
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-1.5 text-[var(--ink-muted)]">
+                    剩余矿山寿命 (LOM)
+                  </td>
+                  <td className="py-1.5 text-right font-mono-num">
+                    ~{mine.estimatedLomYears} 年 · {mine.method}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-1.5 text-[var(--ink-muted)]">
+                    选冶产品路线
+                  </td>
+                  <td className="py-1.5 text-right font-medium text-[var(--copper-green)]">
+                    {mine.processType}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-1.5 text-[var(--ink-muted)]">
+                    矿床地质成因
+                  </td>
+                  <td className="py-1.5 pl-4 text-right text-[10.5px]">
+                    {mine.depositType}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-1.5 text-[var(--ink-muted)]">
+                    伴生副产抵扣
+                  </td>
+                  <td className="py-1.5 text-right">
+                    {mine.byProducts.length > 0
+                      ? mine.byProducts.join(' / ')
+                      : '纯铜为主'}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-1.5 text-[var(--ink-muted)]">权益结构</td>
+                  <td className="py-1.5 pl-4 text-right text-[10.5px] text-[var(--ink-secondary)]">
+                    {mine.ownership}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+
+          {/* Real Cumulative Copper C1 Cost Curve Position */}
+          <section className="py-3.5">
+            <div className="flex items-baseline justify-between">
+              <h3 className="text-[11px] font-bold">
+                全球在产铜矿累计产量 C1 成本分位
+              </h3>
+              <span className="font-mono-num text-[10.5px] font-bold text-[var(--copper-green)]">
+                {curveStats.percentile !== null
+                  ? `全球 P${curveStats.percentile} 分位`
+                  : '封存停产未计入在产曲线'}
+              </span>
+            </div>
+            <MiniCopperCostCurveSvg
+              pts={curveStats.pts}
+              totalKt={curveStats.totalKt}
+              selectedId={mine.id}
+            />
+          </section>
+
+          {/* 5-Year Historical Production Chart */}
+          <section className="py-3.5">
+            <div className="flex items-baseline justify-between">
+              <h3 className="text-[11px] font-bold">
+                2020–2024 历史矿产铜产量序列 (万吨)
+              </h3>
+              <span className="font-mono-num text-[10px] text-[var(--ink-muted)]">
+                100% 矿山实际值
+              </span>
+            </div>
+            <MiniCopperHistoryChart history={mine.history} />
+          </section>
+
+          {/* Thesis & Catalyst */}
+          <section className="py-3.5">
+            <h3 className="text-[11px] font-bold text-[var(--ink-primary)]">
+              资产基因与产业地位
+            </h3>
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-[var(--ink-secondary)]">
+              {mine.summary}
+            </p>
+            <div className="mt-2.5 border-t border-[var(--border-hairline)] pt-2">
+              <span className="text-[11px] font-bold text-[var(--iron-rust)]">
+                核心边际催化 / 约束：
+              </span>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-[var(--ink-secondary)]">
+                {mine.keyRiskOrCatalyst}
+              </p>
+            </div>
+          </section>
+
+          {/* Chronological Events */}
+          {mine.events.length > 0 && (
+            <section className="py-3.5">
+              <h3 className="text-[11px] font-bold">关键工程与扰动事件纪要</h3>
+              <div className="mt-2 space-y-2.5">
+                {mine.events.map((ev) => (
+                  <div
+                    key={`${ev.year}-${ev.title}`}
+                    className="border-l-2 pl-2.5"
+                    style={{
+                      borderColor:
+                        ev.category === 'disruption'
+                          ? '#8F3A2F'
+                          : ev.category === 'expansion'
+                            ? '#2F6655'
+                            : '#9A742B',
+                    }}
+                  >
+                    <div className="font-mono-num text-[10px] font-bold text-[var(--ink-muted)]">
+                      {ev.year}
+                    </div>
+                    <div className="text-[11px] font-semibold text-[var(--ink-primary)]">
+                      {ev.title}
+                    </div>
+                    <div className="mt-0.5 text-[10.5px] leading-snug text-[var(--ink-secondary)]">
+                      {ev.description}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      ) : (
+        /* SUB-TAB 2: COPPER PRICE & TC/RC SENSITIVITY MODULE */
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 text-xs">
+          <div className="border border-[var(--border-strong)] bg-[var(--bg-paper)] p-3.5">
+            <div className="font-mono-num text-[10px] font-semibold text-[var(--copper-green)] uppercase">
+              MINE-LEVEL FCF & TC/RC ELASTICITY
+            </div>
+            <div className="mt-2.5 space-y-3">
+              <div>
+                <div className="flex justify-between text-[11px]">
+                  <span>假设 LME 铜价 ($/t)</span>
+                  <strong className="font-mono-num text-[var(--copper-green)]">
+                    ${simCopperTon.toLocaleString()}/t ($
+                    {(simCopperTon / LB_PER_TONNE).toFixed(2)}/lb)
+                  </strong>
+                </div>
+                <input
+                  type="range"
+                  min={7500}
+                  max={16500}
+                  step={250}
+                  value={simCopperTon}
+                  onChange={(e) => setSimCopperTon(Number(e.target.value))}
+                  className="mt-1.5 w-full accent-[#2F6655]"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between text-[11px]">
+                  <span>精矿粗炼费 TC 假设 ($/dmt)</span>
+                  <strong className="font-mono-num">
+                    {concShare === 0
+                      ? '湿法阴极铜免付 TC/RC'
+                      : `$${simTcUsdDmt}/dmt`}
+                  </strong>
+                </div>
+                <input
+                  type="range"
+                  min={-15}
+                  max={95}
+                  step={5}
+                  disabled={concShare === 0}
+                  value={simTcUsdDmt}
+                  onChange={(e) => setSimTcUsdDmt(Number(e.target.value))}
+                  className="mt-1.5 w-full accent-[#9A742B] disabled:opacity-40"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 font-mono-num">
+            <div className="border border-[var(--border-strong)] bg-[var(--bg-paper)] p-3">
+              <div className="text-[10px] text-[var(--ink-muted)]">
+                100% 税前自由现金流
+              </div>
+              <div
+                className="mt-1 text-lg font-bold"
+                style={{
+                  color: preTaxFcf100UsdM >= 0 ? '#2F6655' : '#8F3A2F',
+                }}
+              >
+                ${Math.round(preTaxFcf100UsdM).toLocaleString()}M
+              </div>
+            </div>
+            <div className="border border-[var(--border-strong)] bg-[var(--bg-paper)] p-3">
+              <div className="text-[10px] text-[var(--ink-muted)]">
+                归属母公司权益现金流
+              </div>
+              <div
+                className="mt-1 text-lg font-bold"
+                style={{
+                  color: preTaxFcfEqUsdM >= 0 ? '#9A742B' : '#8F3A2F',
+                }}
+              >
+                ${Math.round(preTaxFcfEqUsdM).toLocaleString()}M
+              </div>
+            </div>
+            <div className="border border-[var(--border-subtle)] p-2.5">
+              <div className="text-[10px] text-[var(--ink-muted)]">
+                动态全维持成本 AISC
+              </div>
+              <div className="mt-0.5 font-bold">
+                ${effAiscTon.toLocaleString()}/t (${effAiscLb.toFixed(2)}/lb)
+              </div>
+            </div>
+            <div className="border border-[var(--border-subtle)] p-2.5">
+              <div className="text-[10px] text-[var(--ink-muted)]">
+                单吨铜经营利润率
+              </div>
+              <div className="mt-0.5 font-bold">{marginPct.toFixed(1)}%</div>
+            </div>
+          </div>
+
+          {/* Multi-Price Scenario Matrix */}
+          <div>
+            <h3 className="text-[11px] font-bold">
+              不同铜价阶梯下矿山年化权益现金流矩阵
+            </h3>
+            <table className="mt-2 w-full border-collapse font-mono-num text-[11px]">
+              <thead>
+                <tr className="border-y border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[10px] text-[var(--ink-muted)]">
+                  <th className="py-1 text-left">铜价情景</th>
+                  <th className="py-1 text-right">单吨净利($/t)</th>
+                  <th className="py-1 text-right">权益现金流($M)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-hairline)]">
+                {[8500, 10000, 12000, 14000, 16000].map((px) => {
+                  const marginT = px - effAiscTon;
+                  const eqFcf =
+                    ((marginT * activeOutputTonnes) / 1_000_000) *
+                    (mine.equityPct / 100);
+                  return (
+                    <tr key={px}>
+                      <td className="py-1.5 font-semibold">
+                        ${px.toLocaleString()}/t
+                      </td>
+                      <td
+                        className="py-1.5 text-right"
+                        style={{ color: marginT >= 0 ? '#2F6655' : '#8F3A2F' }}
+                      >
+                        {marginT >= 0 ? '+' : ''}${marginT.toLocaleString()}
+                      </td>
+                      <td className="py-1.5 text-right font-bold">
+                        ${Math.round(eqFcf).toLocaleString()}M
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <div className="mt-2 text-[10.5px] text-[var(--ink-muted)]">
+              现金盈亏平衡点：C1 底线 ${effC1Ton.toLocaleString()}/t · AISC 维持线 $
+              {effAiscTon.toLocaleString()}/t
+            </div>
+          </div>
+        </div>
+      )}
+    </aside>
+  );
+}
+
+// ==================== Mini Dossier Charts ====================
+
+function MiniCopperCostCurveSvg({
+  pts,
+  totalKt,
+  selectedId,
+}: {
+  pts: { mine: CopperMine; start: number; end: number }[];
+  totalKt: number;
+  selectedId: string;
+}) {
+  const W = 315;
+  const H = 96;
+  const padL = 32;
+  const padR = 8;
+  const padT = 10;
+  const padB = 18;
+  const pw = W - padL - padR;
+  const ph = H - padT - padB;
+  const maxC1 = 2.6;
+
+  if (totalKt <= 0) return null;
+  const xOf = (kt: number) => padL + (kt / totalKt) * pw;
+  const yOf = (c1: number) =>
+    padT + ph - (Math.min(maxC1, Math.max(0, c1)) / maxC1) * ph;
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full">
+      {[1.0, 2.0].map((v) => (
+        <g key={v}>
+          <line
+            x1={padL}
+            y1={yOf(v)}
+            x2={padL + pw}
+            y2={yOf(v)}
+            stroke="#E5DFD3"
+            strokeWidth="0.8"
+          />
+          <text
+            x={padL - 4}
+            y={yOf(v) + 3}
+            textAnchor="end"
+            fontSize="8.5"
+            fill="#6E6A61"
+          >
+            ${v.toFixed(1)}
+          </text>
+        </g>
+      ))}
+      {pts.map((p) => {
+        const x = xOf(p.start);
+        const w = Math.max(1.2, xOf(p.end) - x);
+        const y = yOf(p.mine.c1UsdPerLb);
+        const h = Math.max(2, padT + ph - y);
+        const isSel = p.mine.id === selectedId;
+        return (
+          <rect
+            key={p.mine.id}
+            x={x}
+            y={y}
+            width={w}
+            height={h}
+            fill={isSel ? '#8F3A2F' : '#2F6655'}
+            fillOpacity={isSel ? 1 : 0.32}
+          />
+        );
+      })}
+      <line
+        x1={padL}
+        y1={padT + ph}
+        x2={padL + pw}
+        y2={padT + ph}
+        stroke="#1A1A18"
+        strokeWidth="1"
+      />
+      <text x={padL} y={H - 4} fontSize="8.5" fill="#6E6A61">
+        0%
+      </text>
+      <text
+        x={padL + pw / 2}
+        y={H - 4}
+        textAnchor="middle"
+        fontSize="8.5"
+        fill="#6E6A61"
+      >
+        累计在产 {(totalKt / 10).toFixed(0)}万吨
+      </text>
+      <text
+        x={padL + pw}
+        y={H - 4}
+        textAnchor="end"
+        fontSize="8.5"
+        fill="#6E6A61"
+      >
+        100%
+      </text>
+    </svg>
+  );
+}
+
+function MiniCopperHistoryChart({
+  history,
+}: {
+  history: { year: number; outputKt: number }[];
+}) {
+  const W = 315;
+  const H = 92;
+  const padL = 12;
+  const padR = 12;
+  const padT = 18;
+  const padB = 20;
+  const pw = W - padL - padR;
+  const ph = H - padT - padB;
+  const maxVal = Math.max(10, ...history.map((h) => h.outputKt));
+  const step = pw / Math.max(1, history.length);
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full">
+      <line
+        x1={padL}
+        y1={padT + ph}
+        x2={padL + pw}
+        y2={padT + ph}
+        stroke="#1A1A18"
+        strokeWidth="1"
+      />
+      {history.map((item, idx) => {
+        const cx = padL + idx * step + step / 2;
+        const bh = (item.outputKt / maxVal) * ph;
+        const y = padT + ph - bh;
+        return (
+          <g key={item.year}>
+            <rect
+              x={cx - 9}
+              y={y}
+              width="18"
+              height={Math.max(1.5, bh)}
+              fill="#2F6655"
+            />
+            <text
+              x={cx}
+              y={y - 4}
+              textAnchor="middle"
+              fontSize="8.5"
+              fontWeight="700"
+              fill="#1A1A18"
+            >
+              {(item.outputKt / 10).toFixed(1)}
+            </text>
+            <text
+              x={cx}
+              y={H - 5}
+              textAnchor="middle"
+              fontSize="8.5"
+              fill="#6E6A61"
+            >
+              {item.year}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+// ==================== Center MapLibre WebGL Canvas ====================
+
 function CopperMapCanvas({
   mines,
   selectedMine,
   mapMode,
+  thematicLayer,
+  showBelts,
+  projection,
+  flyToRequest,
   onSelectMine,
 }: {
   mines: CopperMine[];
   selectedMine: CopperMine | null;
   mapMode: MapMode;
+  thematicLayer: CopperThematicLayer;
+  showBelts: boolean;
+  projection: ProjectionMode;
+  flyToRequest: CopperAtlasViewProps['flyToRequest'];
   onSelectMine: (mine: CopperMine) => void;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const popupRef = useRef<maplibregl.Popup | null>(null);
+
   const minesRef = useRef(mines);
-  const selectedIdRef = useRef(selectedMine?.id ?? null);
-  const onSelectRef = useRef(onSelectMine);
+  const selectedIdRef = useRef<string | null>(selectedMine?.id ?? null);
+  const layerRef = useRef(thematicLayer);
+  const beltsRef = useRef(showBelts);
+  const projRef = useRef(projection);
   const modeRef = useRef(mapMode);
+  const onSelectRef = useRef(onSelectMine);
+
+  const [cursor, setCursor] = useState<{ lat: number; lng: number } | null>(
+    null
+  );
+  const [zoom, setZoom] = useState<number>(1.65);
 
   minesRef.current = mines;
   selectedIdRef.current = selectedMine?.id ?? null;
+  layerRef.current = thematicLayer;
+  beltsRef.current = showBelts;
+  projRef.current = projection;
   onSelectRef.current = onSelectMine;
 
-  const buildGeo = (list: CopperMine[], selId: string | null) => ({
-    type: 'FeatureCollection' as const,
+  const buildGeo = (
+    list: CopperMine[],
+    selId: string | null,
+    layer: CopperThematicLayer
+  ): GeoJSON.FeatureCollection<GeoJSON.Point> => ({
+    type: 'FeatureCollection',
     features: list.map((m) => ({
-      type: 'Feature' as const,
+      type: 'Feature',
       id: m.id,
-      geometry: { type: 'Point' as const, coordinates: m.coordinates },
+      geometry: { type: 'Point', coordinates: m.coordinates },
       properties: {
         id: m.id,
         nameCn: m.nameCn,
-        outputKt: m.outputKt,
+        countryCn: m.countryCn,
+        companyGroup: m.companyGroup,
+        outputKt: Math.max(25, m.outputKt),
+        rawOutputKt: m.outputKt,
         gradePct: m.gradePct,
-        c1: m.c1UsdPerLb,
-        color: getCuMarkerColor(m),
+        c1UsdPerLb: m.c1UsdPerLb,
+        status: m.status,
+        color: getCuLayerColor(m, layer),
         selected: m.id === selId ? 1 : 0,
       },
     })),
   });
 
-  const attachLayers = (map: maplibregl.Map) => {
+  const attachOverlays = (map: maplibregl.Map) => {
     if (!map.getSource('cu-belts')) {
       map.addSource('cu-belts', {
         type: 'geojson',
-        data: {
-          type: 'FeatureCollection',
-          features: COPPER_BELTS.map((b) => ({
-            type: 'Feature',
-            geometry: { type: 'Polygon', coordinates: [b.polygon] },
-            properties: { nameCn: b.nameCn, summary: b.summary },
-          })),
-        },
+        data: buildCopperBeltsGeoJSON(),
       });
 
       map.addLayer({
         id: 'cu-belts-fill',
         type: 'fill',
         source: 'cu-belts',
+        layout: { visibility: beltsRef.current ? 'visible' : 'none' },
         paint: { 'fill-color': '#2F6655', 'fill-opacity': 0.11 },
       });
+
       map.addLayer({
         id: 'cu-belts-line',
         type: 'line',
         source: 'cu-belts',
+        layout: { visibility: beltsRef.current ? 'visible' : 'none' },
         paint: {
           'line-color': '#2F6655',
-          'line-width': 1.3,
+          'line-width': 1.25,
           'line-dasharray': [3, 2],
+          'line-opacity': 0.85,
         },
       });
     }
 
-    if (!map.getSource('cu-mines')) {
-      map.addSource('cu-mines', {
-        type: 'geojson',
-        data: buildGeo(minesRef.current, selectedIdRef.current),
-      });
-
-      map.addLayer({
-        id: 'cu-ring',
-        type: 'circle',
-        source: 'cu-mines',
-        filter: ['==', ['get', 'selected'], 1],
-        paint: {
-          'circle-radius': [
-            'interpolate',
-            ['linear'],
-            ['get', 'outputKt'],
-            120,
-            12,
-            450,
-            18,
-            1200,
-            24,
-          ],
-          'circle-color': 'rgba(0,0,0,0)',
-          'circle-stroke-color': '#1A1A18',
-          'circle-stroke-width': 2,
-        },
-      });
-
-      map.addLayer({
-        id: 'cu-circle',
-        type: 'circle',
-        source: 'cu-mines',
-        paint: {
-          'circle-radius': [
-            'interpolate',
-            ['linear'],
-            ['get', 'outputKt'],
-            120,
-            6,
-            450,
-            11,
-            1200,
-            17,
-          ],
-          'circle-color': ['get', 'color'],
-          'circle-opacity': 0.9,
-          'circle-stroke-color': '#FBF9F4',
-          'circle-stroke-width': 1.5,
-        },
-      });
+    const geo = buildGeo(
+      minesRef.current,
+      selectedIdRef.current,
+      layerRef.current
+    );
+    if (map.getSource('cu-mines')) {
+      (map.getSource('cu-mines') as GeoJSONSource).setData(geo);
+      return;
     }
+
+    map.addSource('cu-mines', { type: 'geojson', data: geo });
+
+    map.addLayer({
+      id: 'cu-selected-ring',
+      type: 'circle',
+      source: 'cu-mines',
+      filter: ['==', ['get', 'selected'], 1],
+      paint: {
+        'circle-radius': [
+          'interpolate',
+          ['linear'],
+          ['get', 'outputKt'],
+          20,
+          10,
+          200,
+          15,
+          500,
+          19,
+          1200,
+          24,
+        ],
+        'circle-color': 'rgba(0,0,0,0)',
+        'circle-stroke-color': '#1A1A18',
+        'circle-stroke-width': 1.9,
+      },
+    });
+
+    map.addLayer({
+      id: 'cu-circle',
+      type: 'circle',
+      source: 'cu-mines',
+      paint: {
+        'circle-radius': [
+          'interpolate',
+          ['linear'],
+          ['get', 'outputKt'],
+          20,
+          4.5,
+          150,
+          7.8,
+          450,
+          12.0,
+          1200,
+          17.0,
+        ],
+        'circle-color': ['get', 'color'],
+        'circle-opacity': 0.88,
+        'circle-stroke-color': '#FBF9F4',
+        'circle-stroke-width': [
+          'case',
+          ['==', ['get', 'selected'], 1],
+          2.2,
+          1.3,
+        ],
+      },
+    });
   };
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
+
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: buildCopperMapStyle(mapMode),
-      center: [-15, -6],
+      center: [15, 8],
       zoom: 1.65,
       minZoom: 1.1,
       maxZoom: 18,
@@ -875,21 +1456,92 @@ function CopperMapCanvas({
     });
 
     map.addControl(
-      new maplibregl.NavigationControl({ showCompass: true }),
+      new maplibregl.ScaleControl({ maxWidth: 110, unit: 'metric' }),
+      'bottom-right'
+    );
+    map.addControl(
+      new maplibregl.NavigationControl({
+        showCompass: true,
+        visualizePitch: true,
+      }),
+      'bottom-right'
+    );
+    map.addControl(
+      new maplibregl.AttributionControl({ compact: true }),
       'bottom-right'
     );
 
-    map.on('style.load', () => attachLayers(map));
+    const popup = new maplibregl.Popup({
+      closeButton: false,
+      closeOnClick: false,
+      offset: 12,
+    });
+    popupRef.current = popup;
+
+    map.on('style.load', () => {
+      try {
+        map.setProjection({ type: projRef.current });
+      } catch {
+        // ignore
+      }
+      attachOverlays(map);
+    });
+
+    map.on('mousemove', (e) => {
+      setCursor({ lat: e.lngLat.lat, lng: e.lngLat.lng });
+    });
+    map.on('zoom', () => setZoom(map.getZoom()));
+
+    map.on('click', 'cu-belts-fill', (e) => {
+      const hits = map.queryRenderedFeatures(e.point, {
+        layers: ['cu-circle'],
+      });
+      if (hits.length > 0) return;
+      const feat = e.features?.[0];
+      if (!feat) return;
+      const props = feat.properties ?? {};
+      new maplibregl.Popup({ closeButton: true, maxWidth: '310px' })
+        .setLngLat(e.lngLat)
+        .setHTML(
+          `<div style="font-family:Inter,sans-serif;padding:4px 2px;color:#1A1A18;">
+            <div style="font-size:10px;font-weight:700;color:#2F6655;">${props.globalShareNote ?? ''}</div>
+            <div style="font-size:13px;font-weight:700;margin-top:2px;">${props.nameCn ?? ''}</div>
+            <div style="font-size:10.5px;color:#57534A;margin-top:3px;">${props.depositStyle ?? ''}</div>
+            <div style="font-size:11px;line-height:1.45;margin-top:5px;">${props.summary ?? ''}</div>
+          </div>`
+        )
+        .addTo(map);
+    });
+
+    map.on('mouseenter', 'cu-circle', (e) => {
+      map.getCanvas().style.cursor = 'pointer';
+      const feat = e.features?.[0];
+      if (!feat || feat.geometry.type !== 'Point') return;
+      const p = feat.properties ?? {};
+      const coords = feat.geometry.coordinates.slice() as [number, number];
+      popup
+        .setLngLat(coords)
+        .setHTML(
+          `<div style="font-family:Inter,sans-serif;font-size:11px;color:#1A1A18;line-height:1.4;">
+            <div style="font-weight:700;">${p.nameCn}</div>
+            <div style="color:#57534A;font-size:10px;">${p.countryCn} · ${p.companyGroup}</div>
+            <div style="margin-top:3px;font-family:JetBrains Mono,monospace;font-size:10.5px;">
+              产铜 <strong>${(Number(p.rawOutputKt) / 10).toFixed(1)}万t</strong> · 品位 ${Number(p.gradePct).toFixed(2)}% · C1 <strong>$${Number(p.c1UsdPerLb).toFixed(2)}/lb</strong>
+            </div>
+          </div>`
+        )
+        .addTo(map);
+    });
+
+    map.on('mouseleave', 'cu-circle', () => {
+      map.getCanvas().style.cursor = '';
+      popup.remove();
+    });
+
     map.on('click', 'cu-circle', (e) => {
       const id = e.features?.[0]?.properties?.id;
       const found = minesRef.current.find((m) => m.id === id);
       if (found) onSelectRef.current(found);
-    });
-    map.on('mouseenter', 'cu-circle', () => {
-      map.getCanvas().style.cursor = 'pointer';
-    });
-    map.on('mouseleave', 'cu-circle', () => {
-      map.getCanvas().style.cursor = '';
     });
 
     mapRef.current = map;
@@ -904,8 +1556,32 @@ function CopperMapCanvas({
     const map = mapRef.current;
     if (!map || !map.isStyleLoaded()) return;
     const src = map.getSource('cu-mines') as GeoJSONSource | undefined;
-    if (src) src.setData(buildGeo(mines, selectedMine?.id ?? null));
-  }, [mines, selectedMine]);
+    if (src) {
+      src.setData(buildGeo(mines, selectedMine?.id ?? null, thematicLayer));
+    }
+  }, [mines, selectedMine, thematicLayer]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+    const vis = showBelts ? 'visible' : 'none';
+    if (map.getLayer('cu-belts-fill')) {
+      map.setLayoutProperty('cu-belts-fill', 'visibility', vis);
+    }
+    if (map.getLayer('cu-belts-line')) {
+      map.setLayoutProperty('cu-belts-line', 'visibility', vis);
+    }
+  }, [showBelts]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+    try {
+      map.setProjection({ type: projection });
+    } catch {
+      // ignore
+    }
+  }, [projection]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -916,14 +1592,27 @@ function CopperMapCanvas({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !selectedMine) return;
+    if (!map || !flyToRequest) return;
     map.flyTo({
-      center: selectedMine.coordinates,
-      zoom: mapMode === 'satellite' ? selectedMine.pitZoom : 4.6,
-      pitch: mapMode === 'satellite' ? 42 : 12,
-      duration: 1300,
+      center: flyToRequest.center,
+      zoom: flyToRequest.zoom,
+      pitch: flyToRequest.pitch ?? 0,
+      bearing: flyToRequest.bearing ?? 0,
+      duration: 1350,
     });
-  }, [selectedMine, mapMode]);
+  }, [flyToRequest]);
 
-  return <div ref={containerRef} className="h-full w-full bg-[#E6E0D3]" />;
+  return (
+    <div className="relative h-full w-full bg-[#E6E0D3]">
+      <div ref={containerRef} className="h-full w-full" />
+
+      {/* Top-Right Cartographic Coordinate & Zoom Readout */}
+      <div className="pointer-events-none fixed top-14 right-4 z-10 hidden border border-[var(--border-strong)] bg-[var(--bg-surface)]/92 px-2.5 py-1 font-mono-num text-[10px] text-[var(--ink-secondary)] lg:block">
+        {cursor
+          ? `${Math.abs(cursor.lat).toFixed(2)}°${cursor.lat >= 0 ? 'N' : 'S'}  ${Math.abs(cursor.lng).toFixed(2)}°${cursor.lng >= 0 ? 'E' : 'W'}`
+          : '15.00°E  08.00°N'}{' '}
+        · Z {zoom.toFixed(1)}
+      </div>
+    </div>
+  );
 }
