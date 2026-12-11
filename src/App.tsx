@@ -32,6 +32,7 @@ import { AboutModal } from './components/AboutModal';
 import { GoldChainPage } from './components/GoldChainPage';
 import { CompanyDirectoryPage } from './components/CompanyDirectoryPage';
 import { ValuationToolkitPage } from './components/ValuationToolkitPage';
+import { AhGoldEarningsPage } from './components/AhGoldEarningsPage';
 import { SupplyDisruptionPage } from './components/SupplyDisruptionPage';
 import { CopperAtlasView } from './components/CopperAtlasView';
 import { CopperCompanyDirectoryPage } from './components/CopperCompanyDirectoryPage';
@@ -314,7 +315,12 @@ export default function App() {
         showBelts={showBelts}
         showCopperBelts={showCopperBelts}
         projection={projection}
-        onCommodityChange={setActiveCommodity}
+        onCommodityChange={(c) => {
+          setActiveCommodity(c);
+          if (c === 'Cu' && activePage === 'earnings') {
+            setActivePage('valuation');
+          }
+        }}
         onPageChange={setActivePage}
         onToggleMapMode={setMapMode}
         onThematicLayerChange={setThematicLayer}
@@ -427,6 +433,14 @@ export default function App() {
 
       {activeCommodity === 'Au' && activePage === 'valuation' && (
         <ValuationToolkitPage
+          snapshot={snapshot}
+          onOpenCompanyProfile={handleOpenCompanyProfile}
+          onFilterCompanyOnMap={handleNavigateToMapWithCompany}
+        />
+      )}
+
+      {activeCommodity === 'Au' && activePage === 'earnings' && (
+        <AhGoldEarningsPage
           snapshot={snapshot}
           onOpenCompanyProfile={handleOpenCompanyProfile}
           onFilterCompanyOnMap={handleNavigateToMapWithCompany}

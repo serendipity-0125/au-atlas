@@ -60,6 +60,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
               <ul className="mt-2 space-y-1 text-[11.5px] text-[var(--ink-secondary)]">
                 <li>106 座全球与中资主力金矿 + 9 大成矿省图层</li>
                 <li>39 家中外金企库 + SOTP 隐含金价四象限矩阵</li>
+                <li>20 家 A/H 金企季报前瞻、克金净利与吨金市值选股器</li>
                 <li>22 项边际供给冲击瀑布图 + 6 幅产业链全解图</li>
               </ul>
             </div>

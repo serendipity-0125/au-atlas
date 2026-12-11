@@ -11,6 +11,7 @@ export type ActivePage =
   | 'map'
   | 'companies'
   | 'valuation'
+  | 'earnings'
   | 'disruptions'
   | 'chain';
 
@@ -97,7 +98,8 @@ export function TopBar({
       ? [
           { key: 'map', label: '金矿图谱' },
           { key: 'companies', label: `金企库(${totalCompaniesCount})` },
-          { key: 'valuation', label: '估值与成本工具' },
+          { key: 'valuation', label: '全球估值与成本' },
+          { key: 'earnings', label: 'A/H业绩选股' },
           { key: 'disruptions', label: '供给扰动台账' },
           { key: 'chain', label: '产业链全解' },
         ]
