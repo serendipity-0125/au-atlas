@@ -22,13 +22,15 @@ jobs:
           python-version: '3.12'
 
       - name: Fetch latest market, FX & FRED macro snapshot
-        run: python3 scripts/update_market_data.py
+        run: |
+          python3 scripts/update_market_data.py
+          python3 scripts/update_macro_alpha.py
 
       - name: Commit & push updated snapshot (triggers Pages rebuild)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/data/market_snapshot.json
+          git add public/data/market_snapshot.json public/data/macro_alpha.json
           if git diff --staged --quiet; then
             echo "No snapshot changes to commit."
           else

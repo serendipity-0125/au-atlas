@@ -8,6 +8,7 @@ import {
 
 interface AhGoldEarningsPageProps {
   snapshot: MarketSnapshot;
+  embedded?: boolean;
   onOpenCompanyProfile: (companyGroup: string) => void;
   onFilterCompanyOnMap: (companyGroup: string) => void;
 }
@@ -30,6 +31,7 @@ type UnitSortKey =
 
 export function AhGoldEarningsPage({
   snapshot,
+  embedded = false,
   onOpenCompanyProfile,
   onFilterCompanyOnMap,
 }: AhGoldEarningsPageProps) {
@@ -242,10 +244,24 @@ export function AhGoldEarningsPage({
     });
   };
 
+  const WrapperTag = embedded ? 'div' : 'main';
+
   return (
-    <main className="fixed top-12 right-0 bottom-0 left-0 z-20 overflow-y-auto bg-[var(--bg-paper)] text-[var(--ink-primary)]">
-      {/* Sticky Sub-Navigation & Live SGE Anchor Bar */}
-      <div className="sticky top-0 z-20 border-b border-[var(--border-strong)] bg-[var(--bg-paper)]/95 px-6 py-2.5">
+    <WrapperTag
+      className={
+        embedded
+          ? 'pt-5 text-[var(--ink-primary)]'
+          : 'fixed top-12 right-0 bottom-0 left-0 z-20 overflow-y-auto bg-[var(--bg-paper)] text-[var(--ink-primary)]'
+      }
+    >
+      {/* Sub-Navigation & Live SGE Anchor Bar */}
+      <div
+        className={
+          embedded
+            ? 'border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2.5'
+            : 'sticky top-0 z-20 border-b border-[var(--border-strong)] bg-[var(--bg-paper)]/95 px-6 py-2.5'
+        }
+      >
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1 border border-[var(--border-strong)] bg-[var(--bg-surface)] p-0.5 text-xs">
@@ -308,7 +324,13 @@ export function AhGoldEarningsPage({
         </div>
       </div>
 
-      <div className="mx-auto max-w-[1280px] space-y-6 px-6 py-6 pb-12">
+      <div
+        className={
+          embedded
+            ? 'space-y-6 pt-5 pb-8'
+            : 'mx-auto max-w-[1280px] space-y-6 px-6 py-6 pb-12'
+        }
+      >
         {/* ==================== GLOBAL QUARTERLY MACRO ASSUMPTION CONSOLE ==================== */}
         <section className="border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-2.5">
@@ -1013,7 +1035,7 @@ export function AhGoldEarningsPage({
           </div>
         )}
       </div>
-    </main>
+    </WrapperTag>
   );
 }
 

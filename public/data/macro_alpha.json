@@ -1,0 +1,3016 @@
+{
+  "updatedAtUtc": "2026-12-11T14:20:45Z",
+  "monthlyCount": 152,
+  "cftcWeeksCount": 156,
+  "latestCotPercentile": 9.6,
+  "sources": {
+    "macro": "US 10Y Treasury (^TNX) / FRED DFII10 & T10YIE + ICE US Dollar Index (DXY)",
+    "prices": "COMEX Gold Futures (GC=F), SPDR GLD, Huaan Gold ETF (518880.SS)",
+    "cftc": "U.S. CFTC Disaggregated Futures Only Public Reporting API (Contract 088691)",
+    "centralBanks": "World Gold Council (WGC Gold Demand Trends) & SAFE (PBOC Official Reserve Assets)"
+  },
+  "royaltyPeers": [
+    {
+      "name": "Franco-Nevada",
+      "ticker": "FNV",
+      "sharesM": 192.5,
+      "netDebtUsdM": -1450,
+      "geoKoz": 485,
+      "cashCostUsdOz": 365,
+      "ebitdaMarginPct": 83,
+      "employees": 42,
+      "flagshipStreams": "Cobre Panamá / Antamina / Candelaria / Detour Lake / Stillwater",
+      "sharePriceUsd": 257.22,
+      "marketCapUsdM": 49514.9,
+      "evUsdM": 48064.9
+    },
+    {
+      "name": "Wheaton Precious Metals",
+      "ticker": "WPM",
+      "sharesM": 453.5,
+      "netDebtUsdM": -820,
+      "geoKoz": 615,
+      "cashCostUsdOz": 445,
+      "ebitdaMarginPct": 81,
+      "employees": 44,
+      "flagshipStreams": "Salobo / Peñasquito / Antamina / Constancia / Blackwater",
+      "sharePriceUsd": 132.85,
+      "marketCapUsdM": 60247.5,
+      "evUsdM": 59427.5
+    },
+    {
+      "name": "Royal Gold",
+      "ticker": "RGLD",
+      "sharesM": 65.8,
+      "netDebtUsdM": -120,
+      "geoKoz": 310,
+      "cashCostUsdOz": 415,
+      "ebitdaMarginPct": 79,
+      "employees": 31,
+      "flagshipStreams": "Mount Milligan / Pueblo Viejo / Cortez / Andacollo / Khoemacau",
+      "sharePriceUsd": 261.61,
+      "marketCapUsdM": 17213.9,
+      "evUsdM": 17093.9
+    }
+  ],
+  "centralBankEtfQuarterly": [
+    {
+      "quarter": "2019Q1",
+      "cbNetTonnes": 146,
+      "pbocTonnes": 1885,
+      "globalEtfTonnes": 2482,
+      "etfFlowTonnes": 49
+    },
+    {
+      "quarter": "2019Q2",
+      "cbNetTonnes": 236,
+      "pbocTonnes": 1926,
+      "globalEtfTonnes": 2548,
+      "etfFlowTonnes": 66
+    },
+    {
+      "quarter": "2019Q3",
+      "cbNetTonnes": 142,
+      "pbocTonnes": 1948,
+      "globalEtfTonnes": 2808,
+      "etfFlowTonnes": 260
+    },
+    {
+      "quarter": "2019Q4",
+      "cbNetTonnes": 141,
+      "pbocTonnes": 1948,
+      "globalEtfTonnes": 2885,
+      "etfFlowTonnes": 26
+    },
+    {
+      "quarter": "2020Q1",
+      "cbNetTonnes": 129,
+      "pbocTonnes": 1948,
+      "globalEtfTonnes": 3184,
+      "etfFlowTonnes": 299
+    },
+    {
+      "quarter": "2020Q2",
+      "cbNetTonnes": 64,
+      "pbocTonnes": 1948,
+      "globalEtfTonnes": 3620,
+      "etfFlowTonnes": 436
+    },
+    {
+      "quarter": "2020Q3",
+      "cbNetTonnes": -10,
+      "pbocTonnes": 1948,
+      "globalEtfTonnes": 3893,
+      "etfFlowTonnes": 273
+    },
+    {
+      "quarter": "2020Q4",
+      "cbNetTonnes": 61,
+      "pbocTonnes": 1948,
+      "globalEtfTonnes": 3763,
+      "etfFlowTonnes": -130
+    },
+    {
+      "quarter": "2021Q1",
+      "cbNetTonnes": 133,
+      "pbocTonnes": 1948,
+      "globalEtfTonnes": 3585,
+      "etfFlowTonnes": -178
+    },
+    {
+      "quarter": "2021Q2",
+      "cbNetTonnes": 200,
+      "pbocTonnes": 1948,
+      "globalEtfTonnes": 3626,
+      "etfFlowTonnes": 41
+    },
+    {
+      "quarter": "2021Q3",
+      "cbNetTonnes": 91,
+      "pbocTonnes": 1948,
+      "globalEtfTonnes": 3599,
+      "etfFlowTonnes": -27
+    },
+    {
+      "quarter": "2021Q4",
+      "cbNetTonnes": 34,
+      "pbocTonnes": 1948,
+      "globalEtfTonnes": 3573,
+      "etfFlowTonnes": -26
+    },
+    {
+      "quarter": "2022Q1",
+      "cbNetTonnes": 88,
+      "pbocTonnes": 1948,
+      "globalEtfTonnes": 3842,
+      "etfFlowTonnes": 269
+    },
+    {
+      "quarter": "2022Q2",
+      "cbNetTonnes": 159,
+      "pbocTonnes": 1948,
+      "globalEtfTonnes": 3795,
+      "etfFlowTonnes": -47
+    },
+    {
+      "quarter": "2022Q3",
+      "cbNetTonnes": 459,
+      "pbocTonnes": 1948,
+      "globalEtfTonnes": 3549,
+      "etfFlowTonnes": -246
+    },
+    {
+      "quarter": "2022Q4",
+      "cbNetTonnes": 376,
+      "pbocTonnes": 2010,
+      "globalEtfTonnes": 3461,
+      "etfFlowTonnes": -88
+    },
+    {
+      "quarter": "2023Q1",
+      "cbNetTonnes": 286,
+      "pbocTonnes": 2068,
+      "globalEtfTonnes": 3432,
+      "etfFlowTonnes": -29
+    },
+    {
+      "quarter": "2023Q2",
+      "cbNetTonnes": 174,
+      "pbocTonnes": 2113,
+      "globalEtfTonnes": 3411,
+      "etfFlowTonnes": -21
+    },
+    {
+      "quarter": "2023Q3",
+      "cbNetTonnes": 357,
+      "pbocTonnes": 2192,
+      "globalEtfTonnes": 3272,
+      "etfFlowTonnes": -139
+    },
+    {
+      "quarter": "2023Q4",
+      "cbNetTonnes": 220,
+      "pbocTonnes": 2235,
+      "globalEtfTonnes": 3217,
+      "etfFlowTonnes": -55
+    },
+    {
+      "quarter": "2024Q1",
+      "cbNetTonnes": 300,
+      "pbocTonnes": 2262,
+      "globalEtfTonnes": 3104,
+      "etfFlowTonnes": -113
+    },
+    {
+      "quarter": "2024Q2",
+      "cbNetTonnes": 202,
+      "pbocTonnes": 2264,
+      "globalEtfTonnes": 3097,
+      "etfFlowTonnes": -7
+    },
+    {
+      "quarter": "2024Q3",
+      "cbNetTonnes": 194,
+      "pbocTonnes": 2264,
+      "globalEtfTonnes": 3192,
+      "etfFlowTonnes": 95
+    },
+    {
+      "quarter": "2024Q4",
+      "cbNetTonnes": 349,
+      "pbocTonnes": 2280,
+      "globalEtfTonnes": 3219,
+      "etfFlowTonnes": 27
+    },
+    {
+      "quarter": "2025Q1",
+      "cbNetTonnes": 244,
+      "pbocTonnes": 2292,
+      "globalEtfTonnes": 3445,
+      "etfFlowTonnes": 226
+    },
+    {
+      "quarter": "2025Q2",
+      "cbNetTonnes": 228,
+      "pbocTonnes": 2300,
+      "globalEtfTonnes": 3565,
+      "etfFlowTonnes": 120
+    }
+  ],
+  "cftcWeeklyCot": [
+    {
+      "date": "2023-12-12",
+      "mmLongContracts": 149634,
+      "mmShortContracts": 54106,
+      "mmNetContracts": 95528,
+      "openInterest": 469939,
+      "mmNetPctOi": 20.33,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2023-12-19",
+      "mmLongContracts": 155697,
+      "mmShortContracts": 47421,
+      "mmNetContracts": 108276,
+      "openInterest": 481203,
+      "mmNetPctOi": 22.5,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2023-12-26",
+      "mmLongContracts": 152801,
+      "mmShortContracts": 46347,
+      "mmNetContracts": 106454,
+      "openInterest": 491343,
+      "mmNetPctOi": 21.67,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-01-02",
+      "mmLongContracts": 154384,
+      "mmShortContracts": 45235,
+      "mmNetContracts": 109149,
+      "openInterest": 500364,
+      "mmNetPctOi": 21.81,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-01-09",
+      "mmLongContracts": 134333,
+      "mmShortContracts": 45874,
+      "mmNetContracts": 88459,
+      "openInterest": 489849,
+      "mmNetPctOi": 18.06,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-01-16",
+      "mmLongContracts": 130931,
+      "mmShortContracts": 47702,
+      "mmNetContracts": 83229,
+      "openInterest": 489334,
+      "mmNetPctOi": 17.01,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-01-23",
+      "mmLongContracts": 111298,
+      "mmShortContracts": 50265,
+      "mmNetContracts": 61033,
+      "openInterest": 465872,
+      "mmNetPctOi": 13.1,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-01-30",
+      "mmLongContracts": 108093,
+      "mmShortContracts": 52069,
+      "mmNetContracts": 56024,
+      "openInterest": 430328,
+      "mmNetPctOi": 13.02,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-02-06",
+      "mmLongContracts": 114316,
+      "mmShortContracts": 46247,
+      "mmNetContracts": 68069,
+      "openInterest": 419121,
+      "mmNetPctOi": 16.24,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-02-13",
+      "mmLongContracts": 100642,
+      "mmShortContracts": 66466,
+      "mmNetContracts": 34176,
+      "openInterest": 420812,
+      "mmNetPctOi": 8.12,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-02-20",
+      "mmLongContracts": 98840,
+      "mmShortContracts": 48917,
+      "mmNetContracts": 49923,
+      "openInterest": 407063,
+      "mmNetPctOi": 12.26,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-02-27",
+      "mmLongContracts": 103885,
+      "mmShortContracts": 47732,
+      "mmNetContracts": 56153,
+      "openInterest": 411195,
+      "mmNetPctOi": 13.66,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-03-05",
+      "mmLongContracts": 145106,
+      "mmShortContracts": 35343,
+      "mmNetContracts": 109763,
+      "openInterest": 471616,
+      "mmNetPctOi": 23.27,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-03-12",
+      "mmLongContracts": 173994,
+      "mmShortContracts": 32911,
+      "mmNetContracts": 141083,
+      "openInterest": 516057,
+      "mmNetPctOi": 27.34,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-03-19",
+      "mmLongContracts": 172588,
+      "mmShortContracts": 29692,
+      "mmNetContracts": 142896,
+      "openInterest": 535047,
+      "mmNetPctOi": 26.71,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-03-26",
+      "mmLongContracts": 163006,
+      "mmShortContracts": 27211,
+      "mmNetContracts": 135795,
+      "openInterest": 503642,
+      "mmNetPctOi": 26.96,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-04-02",
+      "mmLongContracts": 173073,
+      "mmShortContracts": 25993,
+      "mmNetContracts": 147080,
+      "openInterest": 500045,
+      "mmNetPctOi": 29.41,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-04-09",
+      "mmLongContracts": 174617,
+      "mmShortContracts": 32885,
+      "mmNetContracts": 141732,
+      "openInterest": 505214,
+      "mmNetPctOi": 28.05,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-04-16",
+      "mmLongContracts": 169910,
+      "mmShortContracts": 35174,
+      "mmNetContracts": 134736,
+      "openInterest": 517193,
+      "mmNetPctOi": 26.05,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-04-23",
+      "mmLongContracts": 176400,
+      "mmShortContracts": 34261,
+      "mmNetContracts": 142139,
+      "openInterest": 516249,
+      "mmNetPctOi": 27.53,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-04-30",
+      "mmLongContracts": 171853,
+      "mmShortContracts": 36826,
+      "mmNetContracts": 135027,
+      "openInterest": 519791,
+      "mmNetPctOi": 25.98,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-05-07",
+      "mmLongContracts": 164780,
+      "mmShortContracts": 38681,
+      "mmNetContracts": 126099,
+      "openInterest": 529835,
+      "mmNetPctOi": 23.8,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-05-14",
+      "mmLongContracts": 171868,
+      "mmShortContracts": 41433,
+      "mmNetContracts": 130435,
+      "openInterest": 522952,
+      "mmNetPctOi": 24.94,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-05-21",
+      "mmLongContracts": 190605,
+      "mmShortContracts": 42082,
+      "mmNetContracts": 148523,
+      "openInterest": 530591,
+      "mmNetPctOi": 27.99,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-05-28",
+      "mmLongContracts": 174444,
+      "mmShortContracts": 25616,
+      "mmNetContracts": 148828,
+      "openInterest": 485430,
+      "mmNetPctOi": 30.66,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-06-04",
+      "mmLongContracts": 172560,
+      "mmShortContracts": 20261,
+      "mmNetContracts": 152299,
+      "openInterest": 447488,
+      "mmNetPctOi": 34.03,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-06-11",
+      "mmLongContracts": 168424,
+      "mmShortContracts": 15459,
+      "mmNetContracts": 152965,
+      "openInterest": 436857,
+      "mmNetPctOi": 35.01,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-06-18",
+      "mmLongContracts": 177639,
+      "mmShortContracts": 17018,
+      "mmNetContracts": 160621,
+      "openInterest": 444345,
+      "mmNetPctOi": 36.15,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-06-25",
+      "mmLongContracts": 174756,
+      "mmShortContracts": 16554,
+      "mmNetContracts": 158202,
+      "openInterest": 452190,
+      "mmNetPctOi": 34.99,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-07-02",
+      "mmLongContracts": 167688,
+      "mmShortContracts": 16873,
+      "mmNetContracts": 150815,
+      "openInterest": 454730,
+      "mmNetPctOi": 33.17,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-07-09",
+      "mmLongContracts": 181982,
+      "mmShortContracts": 24515,
+      "mmNetContracts": 157467,
+      "openInterest": 516324,
+      "mmNetPctOi": 30.5,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-07-16",
+      "mmLongContracts": 216502,
+      "mmShortContracts": 31970,
+      "mmNetContracts": 184532,
+      "openInterest": 579862,
+      "mmNetPctOi": 31.82,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-07-23",
+      "mmLongContracts": 197802,
+      "mmShortContracts": 34942,
+      "mmNetContracts": 162860,
+      "openInterest": 572306,
+      "mmNetPctOi": 28.46,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-07-30",
+      "mmLongContracts": 185586,
+      "mmShortContracts": 33222,
+      "mmNetContracts": 152364,
+      "openInterest": 510914,
+      "mmNetPctOi": 29.82,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-08-06",
+      "mmLongContracts": 180303,
+      "mmShortContracts": 29517,
+      "mmNetContracts": 150786,
+      "openInterest": 480645,
+      "mmNetPctOi": 31.37,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-08-13",
+      "mmLongContracts": 203844,
+      "mmShortContracts": 25929,
+      "mmNetContracts": 177915,
+      "openInterest": 505872,
+      "mmNetPctOi": 35.17,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-08-20",
+      "mmLongContracts": 222142,
+      "mmShortContracts": 28837,
+      "mmNetContracts": 193305,
+      "openInterest": 532867,
+      "mmNetPctOi": 36.28,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-08-27",
+      "mmLongContracts": 217976,
+      "mmShortContracts": 17685,
+      "mmNetContracts": 200291,
+      "openInterest": 521759,
+      "mmNetPctOi": 38.39,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-09-03",
+      "mmLongContracts": 212086,
+      "mmShortContracts": 19996,
+      "mmNetContracts": 192090,
+      "openInterest": 511136,
+      "mmNetPctOi": 37.58,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-09-10",
+      "mmLongContracts": 213645,
+      "mmShortContracts": 23190,
+      "mmNetContracts": 190455,
+      "openInterest": 511501,
+      "mmNetPctOi": 37.23,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-09-17",
+      "mmLongContracts": 241844,
+      "mmShortContracts": 25489,
+      "mmNetContracts": 216355,
+      "openInterest": 537627,
+      "mmNetPctOi": 40.24,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-09-24",
+      "mmLongContracts": 256435,
+      "mmShortContracts": 37406,
+      "mmNetContracts": 219029,
+      "openInterest": 564640,
+      "mmNetPctOi": 38.79,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-10-01",
+      "mmLongContracts": 247867,
+      "mmShortContracts": 33405,
+      "mmNetContracts": 214462,
+      "openInterest": 533107,
+      "mmNetPctOi": 40.23,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-10-08",
+      "mmLongContracts": 227596,
+      "mmShortContracts": 33537,
+      "mmNetContracts": 194059,
+      "openInterest": 520316,
+      "mmNetPctOi": 37.3,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-10-15",
+      "mmLongContracts": 233871,
+      "mmShortContracts": 34450,
+      "mmNetContracts": 199421,
+      "openInterest": 541232,
+      "mmNetPctOi": 36.85,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-10-22",
+      "mmLongContracts": 242427,
+      "mmShortContracts": 37267,
+      "mmNetContracts": 205160,
+      "openInterest": 573760,
+      "mmNetPctOi": 35.76,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-10-29",
+      "mmLongContracts": 234856,
+      "mmShortContracts": 39683,
+      "mmNetContracts": 195173,
+      "openInterest": 579468,
+      "mmNetPctOi": 33.68,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-11-05",
+      "mmLongContracts": 219687,
+      "mmShortContracts": 36684,
+      "mmNetContracts": 183003,
+      "openInterest": 558034,
+      "mmNetPctOi": 32.79,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-11-12",
+      "mmLongContracts": 203661,
+      "mmShortContracts": 38365,
+      "mmNetContracts": 165296,
+      "openInterest": 535981,
+      "mmNetPctOi": 30.84,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-11-19",
+      "mmLongContracts": 193355,
+      "mmShortContracts": 38181,
+      "mmNetContracts": 155174,
+      "openInterest": 502952,
+      "mmNetPctOi": 30.85,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-11-26",
+      "mmLongContracts": 203596,
+      "mmShortContracts": 24306,
+      "mmNetContracts": 179290,
+      "openInterest": 472660,
+      "mmNetPctOi": 37.93,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-12-03",
+      "mmLongContracts": 203580,
+      "mmShortContracts": 22845,
+      "mmNetContracts": 180735,
+      "openInterest": 462040,
+      "mmNetPctOi": 39.12,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-12-10",
+      "mmLongContracts": 218482,
+      "mmShortContracts": 22404,
+      "mmNetContracts": 196078,
+      "openInterest": 483346,
+      "mmNetPctOi": 40.57,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-12-17",
+      "mmLongContracts": 201880,
+      "mmShortContracts": 18378,
+      "mmNetContracts": 183502,
+      "openInterest": 466571,
+      "mmNetPctOi": 39.33,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-12-24",
+      "mmLongContracts": 186099,
+      "mmShortContracts": 20602,
+      "mmNetContracts": 165497,
+      "openInterest": 454646,
+      "mmNetPctOi": 36.4,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2024-12-31",
+      "mmLongContracts": 182128,
+      "mmShortContracts": 15959,
+      "mmNetContracts": 166169,
+      "openInterest": 458584,
+      "mmNetPctOi": 36.24,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-01-07",
+      "mmLongContracts": 191873,
+      "mmShortContracts": 14232,
+      "mmNetContracts": 177641,
+      "openInterest": 477043,
+      "mmNetPctOi": 37.24,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-01-14",
+      "mmLongContracts": 206968,
+      "mmShortContracts": 11346,
+      "mmNetContracts": 195622,
+      "openInterest": 526467,
+      "mmNetPctOi": 37.16,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-01-21",
+      "mmLongContracts": 226964,
+      "mmShortContracts": 11095,
+      "mmNetContracts": 215869,
+      "openInterest": 571387,
+      "mmNetPctOi": 37.78,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-01-28",
+      "mmLongContracts": 227871,
+      "mmShortContracts": 17331,
+      "mmNetContracts": 210540,
+      "openInterest": 577505,
+      "mmNetPctOi": 36.46,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-02-04",
+      "mmLongContracts": 240485,
+      "mmShortContracts": 30952,
+      "mmNetContracts": 209533,
+      "openInterest": 542004,
+      "mmNetPctOi": 38.66,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-02-11",
+      "mmLongContracts": 229071,
+      "mmShortContracts": 34268,
+      "mmNetContracts": 194803,
+      "openInterest": 528719,
+      "mmNetPctOi": 36.84,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-02-18",
+      "mmLongContracts": 222538,
+      "mmShortContracts": 37209,
+      "mmNetContracts": 185329,
+      "openInterest": 522330,
+      "mmNetPctOi": 35.48,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-02-25",
+      "mmLongContracts": 212694,
+      "mmShortContracts": 32882,
+      "mmNetContracts": 179812,
+      "openInterest": 512179,
+      "mmNetPctOi": 35.11,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-03-04",
+      "mmLongContracts": 204965,
+      "mmShortContracts": 38307,
+      "mmNetContracts": 166658,
+      "openInterest": 489270,
+      "mmNetPctOi": 34.06,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-03-11",
+      "mmLongContracts": 204907,
+      "mmShortContracts": 37331,
+      "mmNetContracts": 167576,
+      "openInterest": 511276,
+      "mmNetPctOi": 32.78,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-03-18",
+      "mmLongContracts": 220879,
+      "mmShortContracts": 37045,
+      "mmNetContracts": 183834,
+      "openInterest": 533566,
+      "mmNetPctOi": 34.45,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-03-25",
+      "mmLongContracts": 213505,
+      "mmShortContracts": 38773,
+      "mmNetContracts": 174732,
+      "openInterest": 511482,
+      "mmNetPctOi": 34.16,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-04-01",
+      "mmLongContracts": 204833,
+      "mmShortContracts": 62834,
+      "mmNetContracts": 141999,
+      "openInterest": 498746,
+      "mmNetPctOi": 28.47,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-04-08",
+      "mmLongContracts": 175393,
+      "mmShortContracts": 44407,
+      "mmNetContracts": 130986,
+      "openInterest": 445468,
+      "mmNetPctOi": 29.4,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-04-15",
+      "mmLongContracts": 168400,
+      "mmShortContracts": 43546,
+      "mmNetContracts": 124854,
+      "openInterest": 456628,
+      "mmNetPctOi": 27.34,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-04-22",
+      "mmLongContracts": 166360,
+      "mmShortContracts": 45458,
+      "mmNetContracts": 120902,
+      "openInterest": 465351,
+      "mmNetPctOi": 25.98,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-04-29",
+      "mmLongContracts": 150715,
+      "mmShortContracts": 44820,
+      "mmNetContracts": 105895,
+      "openInterest": 451868,
+      "mmNetPctOi": 23.43,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-05-06",
+      "mmLongContracts": 144383,
+      "mmShortContracts": 42292,
+      "mmNetContracts": 102091,
+      "openInterest": 452414,
+      "mmNetPctOi": 22.57,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-05-13",
+      "mmLongContracts": 144410,
+      "mmShortContracts": 43183,
+      "mmNetContracts": 101227,
+      "openInterest": 440842,
+      "mmNetPctOi": 22.96,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-05-20",
+      "mmLongContracts": 149149,
+      "mmShortContracts": 41520,
+      "mmNetContracts": 107629,
+      "openInterest": 448000,
+      "mmNetPctOi": 24.02,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-05-27",
+      "mmLongContracts": 147502,
+      "mmShortContracts": 36686,
+      "mmNetContracts": 110816,
+      "openInterest": 437538,
+      "mmNetPctOi": 25.33,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-06-03",
+      "mmLongContracts": 159966,
+      "mmShortContracts": 36384,
+      "mmNetContracts": 123582,
+      "openInterest": 415941,
+      "mmNetPctOi": 29.71,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-06-10",
+      "mmLongContracts": 160680,
+      "mmShortContracts": 36589,
+      "mmNetContracts": 124091,
+      "openInterest": 417143,
+      "mmNetPctOi": 29.75,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-06-17",
+      "mmLongContracts": 167646,
+      "mmShortContracts": 37135,
+      "mmNetContracts": 130511,
+      "openInterest": 441214,
+      "mmNetPctOi": 29.58,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-06-24",
+      "mmLongContracts": 163829,
+      "mmShortContracts": 38701,
+      "mmNetContracts": 125128,
+      "openInterest": 434958,
+      "mmNetPctOi": 28.77,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-07-01",
+      "mmLongContracts": 165086,
+      "mmShortContracts": 34726,
+      "mmNetContracts": 130360,
+      "openInterest": 437662,
+      "mmNetPctOi": 29.79,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-07-08",
+      "mmLongContracts": 164685,
+      "mmShortContracts": 35743,
+      "mmNetContracts": 128942,
+      "openInterest": 443144,
+      "mmNetPctOi": 29.1,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-07-15",
+      "mmLongContracts": 172657,
+      "mmShortContracts": 35930,
+      "mmNetContracts": 136727,
+      "openInterest": 448531,
+      "mmNetPctOi": 30.48,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-07-22",
+      "mmLongContracts": 194753,
+      "mmShortContracts": 34819,
+      "mmNetContracts": 159934,
+      "openInterest": 489423,
+      "mmNetPctOi": 32.68,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-07-29",
+      "mmLongContracts": 170918,
+      "mmShortContracts": 36662,
+      "mmNetContracts": 134256,
+      "openInterest": 445259,
+      "mmNetPctOi": 30.15,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-08-05",
+      "mmLongContracts": 186304,
+      "mmShortContracts": 32317,
+      "mmNetContracts": 153987,
+      "openInterest": 449647,
+      "mmNetPctOi": 34.25,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-08-12",
+      "mmLongContracts": 182337,
+      "mmShortContracts": 34050,
+      "mmNetContracts": 148287,
+      "openInterest": 446152,
+      "mmNetPctOi": 33.24,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-08-19",
+      "mmLongContracts": 173388,
+      "mmShortContracts": 36003,
+      "mmNetContracts": 137385,
+      "openInterest": 438541,
+      "mmNetPctOi": 31.33,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-08-26",
+      "mmLongContracts": 175494,
+      "mmShortContracts": 33577,
+      "mmNetContracts": 141917,
+      "openInterest": 443760,
+      "mmNetPctOi": 31.98,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-09-02",
+      "mmLongContracts": 196127,
+      "mmShortContracts": 34625,
+      "mmNetContracts": 161502,
+      "openInterest": 492908,
+      "mmNetPctOi": 32.77,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-09-09",
+      "mmLongContracts": 198907,
+      "mmShortContracts": 35388,
+      "mmNetContracts": 163519,
+      "openInterest": 509625,
+      "mmNetPctOi": 32.09,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-09-16",
+      "mmLongContracts": 195347,
+      "mmShortContracts": 36376,
+      "mmNetContracts": 158971,
+      "openInterest": 516221,
+      "mmNetPctOi": 30.8,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-09-23",
+      "mmLongContracts": 198826,
+      "mmShortContracts": 38277,
+      "mmNetContracts": 160549,
+      "openInterest": 528789,
+      "mmNetPctOi": 30.36,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-09-30",
+      "mmLongContracts": 184199,
+      "mmShortContracts": 38972,
+      "mmNetContracts": 145227,
+      "openInterest": 493748,
+      "mmNetPctOi": 29.41,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-10-07",
+      "mmLongContracts": 170587,
+      "mmShortContracts": 40828,
+      "mmNetContracts": 129759,
+      "openInterest": 485559,
+      "mmNetPctOi": 26.72,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-10-14",
+      "mmLongContracts": 152187,
+      "mmShortContracts": 43877,
+      "mmNetContracts": 108310,
+      "openInterest": 485788,
+      "mmNetPctOi": 22.3,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-10-21",
+      "mmLongContracts": 135503,
+      "mmShortContracts": 43276,
+      "mmNetContracts": 92227,
+      "openInterest": 472421,
+      "mmNetPctOi": 19.52,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-10-28",
+      "mmLongContracts": 138605,
+      "mmShortContracts": 34446,
+      "mmNetContracts": 104159,
+      "openInterest": 457122,
+      "mmNetPctOi": 22.79,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-11-04",
+      "mmLongContracts": 130688,
+      "mmShortContracts": 30143,
+      "mmNetContracts": 100545,
+      "openInterest": 450399,
+      "mmNetPctOi": 22.32,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-11-10",
+      "mmLongContracts": 134155,
+      "mmShortContracts": 30068,
+      "mmNetContracts": 104087,
+      "openInterest": 459997,
+      "mmNetPctOi": 22.63,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-11-18",
+      "mmLongContracts": 130222,
+      "mmShortContracts": 32017,
+      "mmNetContracts": 98205,
+      "openInterest": 471953,
+      "mmNetPctOi": 20.81,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-11-25",
+      "mmLongContracts": 136979,
+      "mmShortContracts": 27670,
+      "mmNetContracts": 109309,
+      "openInterest": 432946,
+      "mmNetPctOi": 25.25,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-12-02",
+      "mmLongContracts": 140143,
+      "mmShortContracts": 19819,
+      "mmNetContracts": 120324,
+      "openInterest": 418490,
+      "mmNetPctOi": 28.75,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-12-09",
+      "mmLongContracts": 143383,
+      "mmShortContracts": 19835,
+      "mmNetContracts": 123548,
+      "openInterest": 432569,
+      "mmNetPctOi": 28.56,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-12-16",
+      "mmLongContracts": 152873,
+      "mmShortContracts": 20277,
+      "mmNetContracts": 132596,
+      "openInterest": 471093,
+      "mmNetPctOi": 28.15,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-12-23",
+      "mmLongContracts": 160581,
+      "mmShortContracts": 24311,
+      "mmNetContracts": 136270,
+      "openInterest": 492103,
+      "mmNetPctOi": 27.69,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2025-12-30",
+      "mmLongContracts": 148642,
+      "mmShortContracts": 22602,
+      "mmNetContracts": 126040,
+      "openInterest": 481866,
+      "mmNetPctOi": 26.16,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-01-06",
+      "mmLongContracts": 146445,
+      "mmShortContracts": 23232,
+      "mmNetContracts": 123213,
+      "openInterest": 488116,
+      "mmNetPctOi": 25.24,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-01-13",
+      "mmLongContracts": 158825,
+      "mmShortContracts": 24080,
+      "mmNetContracts": 134745,
+      "openInterest": 527455,
+      "mmNetPctOi": 25.55,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-01-20",
+      "mmLongContracts": 163668,
+      "mmShortContracts": 26224,
+      "mmNetContracts": 137444,
+      "openInterest": 528004,
+      "mmNetPctOi": 26.03,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-01-27",
+      "mmLongContracts": 143321,
+      "mmShortContracts": 25162,
+      "mmNetContracts": 118159,
+      "openInterest": 488463,
+      "mmNetPctOi": 24.19,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-02-03",
+      "mmLongContracts": 118936,
+      "mmShortContracts": 26864,
+      "mmNetContracts": 92072,
+      "openInterest": 409694,
+      "mmNetPctOi": 22.47,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-02-10",
+      "mmLongContracts": 119232,
+      "mmShortContracts": 27210,
+      "mmNetContracts": 92022,
+      "openInterest": 404391,
+      "mmNetPctOi": 22.76,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-02-17",
+      "mmLongContracts": 123011,
+      "mmShortContracts": 27118,
+      "mmNetContracts": 95893,
+      "openInterest": 407078,
+      "mmNetPctOi": 23.56,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-02-24",
+      "mmLongContracts": 121233,
+      "mmShortContracts": 25259,
+      "mmNetContracts": 95974,
+      "openInterest": 420182,
+      "mmNetPctOi": 22.84,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-03-03",
+      "mmLongContracts": 123456,
+      "mmShortContracts": 25539,
+      "mmNetContracts": 97917,
+      "openInterest": 409789,
+      "mmNetPctOi": 23.89,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-03-10",
+      "mmLongContracts": 125077,
+      "mmShortContracts": 26678,
+      "mmNetContracts": 98399,
+      "openInterest": 413956,
+      "mmNetPctOi": 23.77,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-03-17",
+      "mmLongContracts": 130147,
+      "mmShortContracts": 28104,
+      "mmNetContracts": 102043,
+      "openInterest": 411388,
+      "mmNetPctOi": 24.8,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-03-24",
+      "mmLongContracts": 119562,
+      "mmShortContracts": 27941,
+      "mmNetContracts": 91621,
+      "openInterest": 403925,
+      "mmNetPctOi": 22.68,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-03-31",
+      "mmLongContracts": 120092,
+      "mmShortContracts": 27278,
+      "mmNetContracts": 92814,
+      "openInterest": 361409,
+      "mmNetPctOi": 25.68,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-04-07",
+      "mmLongContracts": 120726,
+      "mmShortContracts": 30694,
+      "mmNetContracts": 90032,
+      "openInterest": 354877,
+      "mmNetPctOi": 25.37,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-04-14",
+      "mmLongContracts": 125422,
+      "mmShortContracts": 30281,
+      "mmNetContracts": 95141,
+      "openInterest": 362274,
+      "mmNetPctOi": 26.26,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-04-21",
+      "mmLongContracts": 123681,
+      "mmShortContracts": 30705,
+      "mmNetContracts": 92976,
+      "openInterest": 365842,
+      "mmNetPctOi": 25.41,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-04-28",
+      "mmLongContracts": 122257,
+      "mmShortContracts": 32505,
+      "mmNetContracts": 89752,
+      "openInterest": 369530,
+      "mmNetPctOi": 24.29,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-05-05",
+      "mmLongContracts": 123353,
+      "mmShortContracts": 29099,
+      "mmNetContracts": 94254,
+      "openInterest": 367932,
+      "mmNetPctOi": 25.62,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-05-12",
+      "mmLongContracts": 127242,
+      "mmShortContracts": 29227,
+      "mmNetContracts": 98015,
+      "openInterest": 376496,
+      "mmNetPctOi": 26.03,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-05-19",
+      "mmLongContracts": 122894,
+      "mmShortContracts": 29354,
+      "mmNetContracts": 93540,
+      "openInterest": 379325,
+      "mmNetPctOi": 24.66,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-05-26",
+      "mmLongContracts": 124277,
+      "mmShortContracts": 26831,
+      "mmNetContracts": 97446,
+      "openInterest": 353489,
+      "mmNetPctOi": 27.57,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-06-02",
+      "mmLongContracts": 129367,
+      "mmShortContracts": 17188,
+      "mmNetContracts": 112179,
+      "openInterest": 326052,
+      "mmNetPctOi": 34.41,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-06-09",
+      "mmLongContracts": 126280,
+      "mmShortContracts": 20417,
+      "mmNetContracts": 105863,
+      "openInterest": 332709,
+      "mmNetPctOi": 31.82,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-06-16",
+      "mmLongContracts": 128043,
+      "mmShortContracts": 14322,
+      "mmNetContracts": 113721,
+      "openInterest": 339330,
+      "mmNetPctOi": 33.51,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-06-23",
+      "mmLongContracts": 131102,
+      "mmShortContracts": 15707,
+      "mmNetContracts": 115395,
+      "openInterest": 352167,
+      "mmNetPctOi": 32.77,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-06-30",
+      "mmLongContracts": 134577,
+      "mmShortContracts": 14486,
+      "mmNetContracts": 120091,
+      "openInterest": 369541,
+      "mmNetPctOi": 32.5,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-07-07",
+      "mmLongContracts": 134941,
+      "mmShortContracts": 18780,
+      "mmNetContracts": 116161,
+      "openInterest": 371776,
+      "mmNetPctOi": 31.24,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-07-14",
+      "mmLongContracts": 136905,
+      "mmShortContracts": 16126,
+      "mmNetContracts": 120779,
+      "openInterest": 383689,
+      "mmNetPctOi": 31.48,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-07-21",
+      "mmLongContracts": 141487,
+      "mmShortContracts": 16656,
+      "mmNetContracts": 124831,
+      "openInterest": 383368,
+      "mmNetPctOi": 32.56,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-07-28",
+      "mmLongContracts": 135093,
+      "mmShortContracts": 15298,
+      "mmNetContracts": 119795,
+      "openInterest": 384603,
+      "mmNetPctOi": 31.15,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-08-04",
+      "mmLongContracts": 139809,
+      "mmShortContracts": 9043,
+      "mmNetContracts": 130766,
+      "openInterest": 371551,
+      "mmNetPctOi": 35.19,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-08-11",
+      "mmLongContracts": 148634,
+      "mmShortContracts": 10972,
+      "mmNetContracts": 137662,
+      "openInterest": 400309,
+      "mmNetPctOi": 34.39,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-08-18",
+      "mmLongContracts": 154595,
+      "mmShortContracts": 12947,
+      "mmNetContracts": 141648,
+      "openInterest": 406260,
+      "mmNetPctOi": 34.87,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-08-25",
+      "mmLongContracts": 159819,
+      "mmShortContracts": 15072,
+      "mmNetContracts": 144747,
+      "openInterest": 427957,
+      "mmNetPctOi": 33.82,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-09-01",
+      "mmLongContracts": 149721,
+      "mmShortContracts": 12950,
+      "mmNetContracts": 136771,
+      "openInterest": 415196,
+      "mmNetPctOi": 32.94,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-09-08",
+      "mmLongContracts": 145804,
+      "mmShortContracts": 10832,
+      "mmNetContracts": 134972,
+      "openInterest": 411227,
+      "mmNetPctOi": 32.82,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-09-15",
+      "mmLongContracts": 142394,
+      "mmShortContracts": 9278,
+      "mmNetContracts": 133116,
+      "openInterest": 409899,
+      "mmNetPctOi": 32.48,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-09-22",
+      "mmLongContracts": 135699,
+      "mmShortContracts": 8310,
+      "mmNetContracts": 127389,
+      "openInterest": 412800,
+      "mmNetPctOi": 30.86,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-09-29",
+      "mmLongContracts": 131711,
+      "mmShortContracts": 11393,
+      "mmNetContracts": 120318,
+      "openInterest": 406456,
+      "mmNetPctOi": 29.6,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-10-06",
+      "mmLongContracts": 127101,
+      "mmShortContracts": 16114,
+      "mmNetContracts": 110987,
+      "openInterest": 396109,
+      "mmNetPctOi": 28.02,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-10-13",
+      "mmLongContracts": 124747,
+      "mmShortContracts": 17658,
+      "mmNetContracts": 107089,
+      "openInterest": 396345,
+      "mmNetPctOi": 27.02,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-10-20",
+      "mmLongContracts": 120970,
+      "mmShortContracts": 16764,
+      "mmNetContracts": 104206,
+      "openInterest": 402279,
+      "mmNetPctOi": 25.9,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-10-27",
+      "mmLongContracts": 122508,
+      "mmShortContracts": 16946,
+      "mmNetContracts": 105562,
+      "openInterest": 396810,
+      "mmNetPctOi": 26.6,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-11-03",
+      "mmLongContracts": 122283,
+      "mmShortContracts": 18669,
+      "mmNetContracts": 103614,
+      "openInterest": 399169,
+      "mmNetPctOi": 25.96,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-11-10",
+      "mmLongContracts": 127406,
+      "mmShortContracts": 15065,
+      "mmNetContracts": 112341,
+      "openInterest": 404725,
+      "mmNetPctOi": 27.76,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-11-17",
+      "mmLongContracts": 121994,
+      "mmShortContracts": 19052,
+      "mmNetContracts": 102942,
+      "openInterest": 407834,
+      "mmNetPctOi": 25.24,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-11-24",
+      "mmLongContracts": 122882,
+      "mmShortContracts": 21471,
+      "mmNetContracts": 101411,
+      "openInterest": 373563,
+      "mmNetPctOi": 27.15,
+      "producerShortContracts": 0
+    },
+    {
+      "date": "2026-12-01",
+      "mmLongContracts": 120824,
+      "mmShortContracts": 28530,
+      "mmNetContracts": 92294,
+      "openInterest": 349733,
+      "mmNetPctOi": 26.39,
+      "producerShortContracts": 0
+    }
+  ],
+  "monthlySeries": [
+    {
+      "ym": "2012-02",
+      "goldUsdOz": 1709.9,
+      "tips10yPct": -0.191,
+      "broadUsd": 78.73,
+      "breakeven10yPct": 2.168,
+      "gldPrice": 164.29,
+      "cnEtf518880": 2.65
+    },
+    {
+      "ym": "2012-03",
+      "goldUsdOz": 1669.3,
+      "tips10yPct": 0.06,
+      "broadUsd": 78.93,
+      "breakeven10yPct": 2.156,
+      "gldPrice": 162.12,
+      "cnEtf518880": 2.65
+    },
+    {
+      "ym": "2012-05",
+      "goldUsdOz": 1562.6,
+      "tips10yPct": -0.551,
+      "broadUsd": 83.04,
+      "breakeven10yPct": 2.132,
+      "gldPrice": 151.62,
+      "cnEtf518880": 2.65
+    },
+    {
+      "ym": "2012-06",
+      "goldUsdOz": 1603.5,
+      "tips10yPct": -0.461,
+      "broadUsd": 81.65,
+      "breakeven10yPct": 2.12,
+      "gldPrice": 155.19,
+      "cnEtf518880": 2.65
+    },
+    {
+      "ym": "2012-08",
+      "goldUsdOz": 1684.6,
+      "tips10yPct": -0.668,
+      "broadUsd": 81.25,
+      "breakeven10yPct": 2.23,
+      "gldPrice": 164.22,
+      "cnEtf518880": 2.65
+    },
+    {
+      "ym": "2012-09",
+      "goldUsdOz": 1771.1,
+      "tips10yPct": -0.648,
+      "broadUsd": 79.94,
+      "breakeven10yPct": 2.285,
+      "gldPrice": 171.89,
+      "cnEtf518880": 2.65
+    },
+    {
+      "ym": "2012-10",
+      "goldUsdOz": 1717.5,
+      "tips10yPct": -0.654,
+      "broadUsd": 79.92,
+      "breakeven10yPct": 2.34,
+      "gldPrice": 166.83,
+      "cnEtf518880": 2.65
+    },
+    {
+      "ym": "2012-11",
+      "goldUsdOz": 1710.9,
+      "tips10yPct": -0.789,
+      "broadUsd": 80.15,
+      "breakeven10yPct": 2.395,
+      "gldPrice": 166.05,
+      "cnEtf518880": 2.65
+    },
+    {
+      "ym": "2012-12",
+      "goldUsdOz": 1674.8,
+      "tips10yPct": -0.694,
+      "broadUsd": 79.77,
+      "breakeven10yPct": 2.45,
+      "gldPrice": 162.02,
+      "cnEtf518880": 2.65
+    },
+    {
+      "ym": "2013-01",
+      "goldUsdOz": 1660.6,
+      "tips10yPct": -0.492,
+      "broadUsd": 79.21,
+      "breakeven10yPct": 2.477,
+      "gldPrice": 161.2,
+      "cnEtf518880": 2.65
+    },
+    {
+      "ym": "2013-02",
+      "goldUsdOz": 1577.7,
+      "tips10yPct": -0.615,
+      "broadUsd": 81.98,
+      "breakeven10yPct": 2.503,
+      "gldPrice": 153.0,
+      "cnEtf518880": 2.65
+    },
+    {
+      "ym": "2013-03",
+      "goldUsdOz": 1594.8,
+      "tips10yPct": -0.678,
+      "broadUsd": 82.99,
+      "breakeven10yPct": 2.53,
+      "gldPrice": 154.45,
+      "cnEtf518880": 2.65
+    },
+    {
+      "ym": "2013-04",
+      "goldUsdOz": 1472.2,
+      "tips10yPct": -0.695,
+      "broadUsd": 81.73,
+      "breakeven10yPct": 2.37,
+      "gldPrice": 142.77,
+      "cnEtf518880": 2.65
+    },
+    {
+      "ym": "2013-05",
+      "goldUsdOz": 1392.6,
+      "tips10yPct": -0.046,
+      "broadUsd": 83.38,
+      "breakeven10yPct": 2.21,
+      "gldPrice": 133.92,
+      "cnEtf518880": 2.65
+    },
+    {
+      "ym": "2013-06",
+      "goldUsdOz": 1223.8,
+      "tips10yPct": 0.428,
+      "broadUsd": 83.17,
+      "breakeven10yPct": 2.05,
+      "gldPrice": 119.11,
+      "cnEtf518880": 2.65
+    },
+    {
+      "ym": "2013-07",
+      "goldUsdOz": 1312.4,
+      "tips10yPct": 0.5,
+      "broadUsd": 81.45,
+      "breakeven10yPct": 2.093,
+      "gldPrice": 127.96,
+      "cnEtf518880": 2.65
+    },
+    {
+      "ym": "2013-08",
+      "goldUsdOz": 1396.1,
+      "tips10yPct": 0.612,
+      "broadUsd": 82.09,
+      "breakeven10yPct": 2.137,
+      "gldPrice": 134.62,
+      "cnEtf518880": 2.649
+    },
+    {
+      "ym": "2013-10",
+      "goldUsdOz": 1323.6,
+      "tips10yPct": 0.349,
+      "broadUsd": 80.2,
+      "breakeven10yPct": 2.193,
+      "gldPrice": 127.74,
+      "cnEtf518880": 2.443
+    },
+    {
+      "ym": "2013-11",
+      "goldUsdOz": 1250.6,
+      "tips10yPct": 0.534,
+      "broadUsd": 80.68,
+      "breakeven10yPct": 2.207,
+      "gldPrice": 120.7,
+      "cnEtf518880": 2.376
+    },
+    {
+      "ym": "2014-01",
+      "goldUsdOz": 1240.1,
+      "tips10yPct": 0.445,
+      "broadUsd": 81.27,
+      "breakeven10yPct": 2.223,
+      "gldPrice": 120.09,
+      "cnEtf518880": 2.621
+    },
+    {
+      "ym": "2014-02",
+      "goldUsdOz": 1321.4,
+      "tips10yPct": 0.431,
+      "broadUsd": 79.78,
+      "breakeven10yPct": 2.227,
+      "gldPrice": 127.62,
+      "cnEtf518880": 2.573
+    },
+    {
+      "ym": "2014-03",
+      "goldUsdOz": 1283.4,
+      "tips10yPct": 0.493,
+      "broadUsd": 80.1,
+      "breakeven10yPct": 2.23,
+      "gldPrice": 123.61,
+      "cnEtf518880": 2.612
+    },
+    {
+      "ym": "2014-04",
+      "goldUsdOz": 1295.6,
+      "tips10yPct": 0.415,
+      "broadUsd": 79.49,
+      "breakeven10yPct": 2.233,
+      "gldPrice": 124.22,
+      "cnEtf518880": 2.535
+    },
+    {
+      "ym": "2014-05",
+      "goldUsdOz": 1245.6,
+      "tips10yPct": 0.22,
+      "broadUsd": 80.37,
+      "breakeven10yPct": 2.237,
+      "gldPrice": 120.43,
+      "cnEtf518880": 2.629
+    },
+    {
+      "ym": "2014-07",
+      "goldUsdOz": 1281.3,
+      "tips10yPct": 0.403,
+      "broadUsd": 81.46,
+      "breakeven10yPct": 2.153,
+      "gldPrice": 123.39,
+      "cnEtf518880": 2.554
+    },
+    {
+      "ym": "2014-08",
+      "goldUsdOz": 1285.8,
+      "tips10yPct": 0.276,
+      "broadUsd": 82.75,
+      "breakeven10yPct": 2.067,
+      "gldPrice": 123.86,
+      "cnEtf518880": 2.429
+    },
+    {
+      "ym": "2014-09",
+      "goldUsdOz": 1210.5,
+      "tips10yPct": 0.528,
+      "broadUsd": 85.94,
+      "breakeven10yPct": 1.98,
+      "gldPrice": 116.21,
+      "cnEtf518880": 2.349
+    },
+    {
+      "ym": "2014-10",
+      "goldUsdOz": 1171.1,
+      "tips10yPct": 0.442,
+      "broadUsd": 86.88,
+      "breakeven10yPct": 1.893,
+      "gldPrice": 112.66,
+      "cnEtf518880": 2.353
+    },
+    {
+      "ym": "2014-11",
+      "goldUsdOz": 1175.2,
+      "tips10yPct": 0.387,
+      "broadUsd": 88.36,
+      "breakeven10yPct": 1.807,
+      "gldPrice": 112.11,
+      "cnEtf518880": 2.412
+    },
+    {
+      "ym": "2014-12",
+      "goldUsdOz": 1183.9,
+      "tips10yPct": 0.45,
+      "broadUsd": 90.27,
+      "breakeven10yPct": 1.72,
+      "gldPrice": 113.58,
+      "cnEtf518880": 2.542
+    },
+    {
+      "ym": "2015-01",
+      "goldUsdOz": 1278.5,
+      "tips10yPct": -0.072,
+      "broadUsd": 94.8,
+      "breakeven10yPct": 1.747,
+      "gldPrice": 123.45,
+      "cnEtf518880": 2.465
+    },
+    {
+      "ym": "2015-04",
+      "goldUsdOz": 1182.4,
+      "tips10yPct": 0.219,
+      "broadUsd": 94.6,
+      "breakeven10yPct": 1.827,
+      "gldPrice": 113.47,
+      "cnEtf518880": 2.381
+    },
+    {
+      "ym": "2015-05",
+      "goldUsdOz": 1189.4,
+      "tips10yPct": 0.242,
+      "broadUsd": 96.91,
+      "breakeven10yPct": 1.853,
+      "gldPrice": 114.1,
+      "cnEtf518880": 2.346
+    },
+    {
+      "ym": "2015-06",
+      "goldUsdOz": 1171.5,
+      "tips10yPct": 0.455,
+      "broadUsd": 95.49,
+      "breakeven10yPct": 1.88,
+      "gldPrice": 112.37,
+      "cnEtf518880": 2.167
+    },
+    {
+      "ym": "2015-07",
+      "goldUsdOz": 1094.9,
+      "tips10yPct": 0.38,
+      "broadUsd": 97.37,
+      "breakeven10yPct": 1.825,
+      "gldPrice": 104.93,
+      "cnEtf518880": 2.339
+    },
+    {
+      "ym": "2015-08",
+      "goldUsdOz": 1131.6,
+      "tips10yPct": 0.43,
+      "broadUsd": 95.95,
+      "breakeven10yPct": 1.77,
+      "gldPrice": 108.82,
+      "cnEtf518880": 2.314
+    },
+    {
+      "ym": "2015-09",
+      "goldUsdOz": 1115.5,
+      "tips10yPct": 0.345,
+      "broadUsd": 96.35,
+      "breakeven10yPct": 1.715,
+      "gldPrice": 106.86,
+      "cnEtf518880": 2.351
+    },
+    {
+      "ym": "2015-10",
+      "goldUsdOz": 1141.5,
+      "tips10yPct": 0.491,
+      "broadUsd": 96.95,
+      "breakeven10yPct": 1.66,
+      "gldPrice": 109.3,
+      "cnEtf518880": 2.183
+    },
+    {
+      "ym": "2015-12",
+      "goldUsdOz": 1060.3,
+      "tips10yPct": 0.719,
+      "broadUsd": 98.63,
+      "breakeven10yPct": 1.55,
+      "gldPrice": 101.46,
+      "cnEtf518880": 2.363
+    },
+    {
+      "ym": "2016-01",
+      "goldUsdOz": 1116.4,
+      "tips10yPct": 0.496,
+      "broadUsd": 99.61,
+      "breakeven10yPct": 1.435,
+      "gldPrice": 106.95,
+      "cnEtf518880": 2.587
+    },
+    {
+      "ym": "2016-02",
+      "goldUsdOz": 1233.9,
+      "tips10yPct": 0.42,
+      "broadUsd": 98.21,
+      "breakeven10yPct": 1.32,
+      "gldPrice": 118.64,
+      "cnEtf518880": 2.548
+    },
+    {
+      "ym": "2016-03",
+      "goldUsdOz": 1234.2,
+      "tips10yPct": 0.436,
+      "broadUsd": 94.59,
+      "breakeven10yPct": 1.35,
+      "gldPrice": 117.64,
+      "cnEtf518880": 2.66
+    },
+    {
+      "ym": "2016-04",
+      "goldUsdOz": 1289.2,
+      "tips10yPct": 0.439,
+      "broadUsd": 93.08,
+      "breakeven10yPct": 1.38,
+      "gldPrice": 123.65,
+      "cnEtf518880": 2.576
+    },
+    {
+      "ym": "2016-06",
+      "goldUsdOz": 1318.4,
+      "tips10yPct": 0.048,
+      "broadUsd": 96.14,
+      "breakeven10yPct": 1.44,
+      "gldPrice": 126.47,
+      "cnEtf518880": 2.859
+    },
+    {
+      "ym": "2016-07",
+      "goldUsdOz": 1349.0,
+      "tips10yPct": -0.067,
+      "broadUsd": 95.53,
+      "breakeven10yPct": 1.525,
+      "gldPrice": 128.98,
+      "cnEtf518880": 2.823
+    },
+    {
+      "ym": "2016-08",
+      "goldUsdOz": 1306.9,
+      "tips10yPct": -0.042,
+      "broadUsd": 96.02,
+      "breakeven10yPct": 1.61,
+      "gldPrice": 124.78,
+      "cnEtf518880": 2.843
+    },
+    {
+      "ym": "2016-09",
+      "goldUsdOz": 1313.3,
+      "tips10yPct": -0.087,
+      "broadUsd": 95.46,
+      "breakeven10yPct": 1.695,
+      "gldPrice": 125.64,
+      "cnEtf518880": 2.788
+    },
+    {
+      "ym": "2016-10",
+      "goldUsdOz": 1271.5,
+      "tips10yPct": 0.054,
+      "broadUsd": 98.45,
+      "breakeven10yPct": 1.78,
+      "gldPrice": 121.94,
+      "cnEtf518880": 2.652
+    },
+    {
+      "ym": "2016-11",
+      "goldUsdOz": 1170.8,
+      "tips10yPct": 0.503,
+      "broadUsd": 101.5,
+      "breakeven10yPct": 1.865,
+      "gldPrice": 111.75,
+      "cnEtf518880": 2.638
+    },
+    {
+      "ym": "2016-12",
+      "goldUsdOz": 1150.0,
+      "tips10yPct": 0.496,
+      "broadUsd": 102.39,
+      "breakeven10yPct": 1.95,
+      "gldPrice": 109.61,
+      "cnEtf518880": 2.641
+    },
+    {
+      "ym": "2017-02",
+      "goldUsdOz": 1252.6,
+      "tips10yPct": 0.481,
+      "broadUsd": 101.12,
+      "breakeven10yPct": 1.877,
+      "gldPrice": 119.23,
+      "cnEtf518880": 2.761
+    },
+    {
+      "ym": "2017-03",
+      "goldUsdOz": 1247.3,
+      "tips10yPct": 0.556,
+      "broadUsd": 100.35,
+      "breakeven10yPct": 1.84,
+      "gldPrice": 118.72,
+      "cnEtf518880": 2.812
+    },
+    {
+      "ym": "2017-04",
+      "goldUsdOz": 1266.1,
+      "tips10yPct": 0.479,
+      "broadUsd": 99.05,
+      "breakeven10yPct": 1.803,
+      "gldPrice": 120.77,
+      "cnEtf518880": 2.775
+    },
+    {
+      "ym": "2017-05",
+      "goldUsdOz": 1272.0,
+      "tips10yPct": 0.429,
+      "broadUsd": 96.92,
+      "breakeven10yPct": 1.767,
+      "gldPrice": 120.62,
+      "cnEtf518880": 2.714
+    },
+    {
+      "ym": "2017-06",
+      "goldUsdOz": 1240.7,
+      "tips10yPct": 0.572,
+      "broadUsd": 95.66,
+      "breakeven10yPct": 1.73,
+      "gldPrice": 118.02,
+      "cnEtf518880": 2.742
+    },
+    {
+      "ym": "2017-07",
+      "goldUsdOz": 1266.6,
+      "tips10yPct": 0.524,
+      "broadUsd": 92.86,
+      "breakeven10yPct": 1.768,
+      "gldPrice": 120.75,
+      "cnEtf518880": 2.756
+    },
+    {
+      "ym": "2017-08",
+      "goldUsdOz": 1316.2,
+      "tips10yPct": 0.314,
+      "broadUsd": 92.67,
+      "breakeven10yPct": 1.807,
+      "gldPrice": 125.82,
+      "cnEtf518880": 2.772
+    },
+    {
+      "ym": "2017-09",
+      "goldUsdOz": 1281.5,
+      "tips10yPct": 0.481,
+      "broadUsd": 93.08,
+      "breakeven10yPct": 1.845,
+      "gldPrice": 121.58,
+      "cnEtf518880": 2.718
+    },
+    {
+      "ym": "2017-11",
+      "goldUsdOz": 1273.2,
+      "tips10yPct": 0.495,
+      "broadUsd": 93.01,
+      "breakeven10yPct": 1.922,
+      "gldPrice": 121.1,
+      "cnEtf518880": 2.726
+    },
+    {
+      "ym": "2017-12",
+      "goldUsdOz": 1306.3,
+      "tips10yPct": 0.445,
+      "broadUsd": 92.12,
+      "breakeven10yPct": 1.96,
+      "gldPrice": 123.65,
+      "cnEtf518880": 2.735
+    },
+    {
+      "ym": "2018-01",
+      "goldUsdOz": 1339.0,
+      "tips10yPct": 0.724,
+      "broadUsd": 89.13,
+      "breakeven10yPct": 1.996,
+      "gldPrice": 127.65,
+      "cnEtf518880": 2.692
+    },
+    {
+      "ym": "2018-02",
+      "goldUsdOz": 1315.5,
+      "tips10yPct": 0.836,
+      "broadUsd": 90.61,
+      "breakeven10yPct": 2.032,
+      "gldPrice": 125.0,
+      "cnEtf518880": 2.699
+    },
+    {
+      "ym": "2018-03",
+      "goldUsdOz": 1322.8,
+      "tips10yPct": 0.673,
+      "broadUsd": 89.97,
+      "breakeven10yPct": 2.068,
+      "gldPrice": 125.79,
+      "cnEtf518880": 2.692
+    },
+    {
+      "ym": "2018-05",
+      "goldUsdOz": 1300.1,
+      "tips10yPct": 0.682,
+      "broadUsd": 93.99,
+      "breakeven10yPct": 2.14,
+      "gldPrice": 123.1,
+      "cnEtf518880": 2.663
+    },
+    {
+      "ym": "2018-06",
+      "goldUsdOz": 1251.3,
+      "tips10yPct": 0.719,
+      "broadUsd": 94.63,
+      "breakeven10yPct": 2.13,
+      "gldPrice": 118.65,
+      "cnEtf518880": 2.673
+    },
+    {
+      "ym": "2018-08",
+      "goldUsdOz": 1200.3,
+      "tips10yPct": 0.743,
+      "broadUsd": 95.14,
+      "breakeven10yPct": 2.11,
+      "gldPrice": 113.51,
+      "cnEtf518880": 2.625
+    },
+    {
+      "ym": "2018-09",
+      "goldUsdOz": 1191.5,
+      "tips10yPct": 0.956,
+      "broadUsd": 95.19,
+      "breakeven10yPct": 2.1,
+      "gldPrice": 112.76,
+      "cnEtf518880": 2.724
+    },
+    {
+      "ym": "2018-10",
+      "goldUsdOz": 1212.3,
+      "tips10yPct": 1.069,
+      "broadUsd": 97.13,
+      "breakeven10yPct": 2.09,
+      "gldPrice": 115.15,
+      "cnEtf518880": 2.732
+    },
+    {
+      "ym": "2018-11",
+      "goldUsdOz": 1220.2,
+      "tips10yPct": 1.093,
+      "broadUsd": 97.27,
+      "breakeven10yPct": 1.92,
+      "gldPrice": 115.54,
+      "cnEtf518880": 2.826
+    },
+    {
+      "ym": "2018-12",
+      "goldUsdOz": 1278.3,
+      "tips10yPct": 0.936,
+      "broadUsd": 96.17,
+      "breakeven10yPct": 1.75,
+      "gldPrice": 121.25,
+      "cnEtf518880": 2.837
+    },
+    {
+      "ym": "2019-01",
+      "goldUsdOz": 1319.7,
+      "tips10yPct": 0.895,
+      "broadUsd": 95.58,
+      "breakeven10yPct": 1.74,
+      "gldPrice": 124.75,
+      "cnEtf518880": 2.833
+    },
+    {
+      "ym": "2019-02",
+      "goldUsdOz": 1312.8,
+      "tips10yPct": 0.981,
+      "broadUsd": 96.16,
+      "breakeven10yPct": 1.73,
+      "gldPrice": 123.99,
+      "cnEtf518880": 2.786
+    },
+    {
+      "ym": "2019-03",
+      "goldUsdOz": 1293.0,
+      "tips10yPct": 0.694,
+      "broadUsd": 97.28,
+      "breakeven10yPct": 1.72,
+      "gldPrice": 122.01,
+      "cnEtf518880": 2.777
+    },
+    {
+      "ym": "2019-04",
+      "goldUsdOz": 1282.8,
+      "tips10yPct": 0.799,
+      "broadUsd": 97.48,
+      "breakeven10yPct": 1.71,
+      "gldPrice": 121.2,
+      "cnEtf518880": 2.878
+    },
+    {
+      "ym": "2019-05",
+      "goldUsdOz": 1305.8,
+      "tips10yPct": 0.442,
+      "broadUsd": 97.75,
+      "breakeven10yPct": 1.7,
+      "gldPrice": 123.33,
+      "cnEtf518880": 3.113
+    },
+    {
+      "ym": "2019-06",
+      "goldUsdOz": 1409.7,
+      "tips10yPct": 0.31,
+      "broadUsd": 96.13,
+      "breakeven10yPct": 1.69,
+      "gldPrice": 133.2,
+      "cnEtf518880": 3.164
+    },
+    {
+      "ym": "2019-07",
+      "goldUsdOz": 1426.1,
+      "tips10yPct": 0.374,
+      "broadUsd": 98.52,
+      "breakeven10yPct": 1.647,
+      "gldPrice": 133.21,
+      "cnEtf518880": 3.508
+    },
+    {
+      "ym": "2019-08",
+      "goldUsdOz": 1519.1,
+      "tips10yPct": -0.097,
+      "broadUsd": 98.92,
+      "breakeven10yPct": 1.603,
+      "gldPrice": 143.75,
+      "cnEtf518880": 3.396
+    },
+    {
+      "ym": "2019-10",
+      "goldUsdOz": 1511.4,
+      "tips10yPct": 0.061,
+      "broadUsd": 97.35,
+      "breakeven10yPct": 1.63,
+      "gldPrice": 142.43,
+      "cnEtf518880": 3.265
+    },
+    {
+      "ym": "2019-11",
+      "goldUsdOz": 1465.6,
+      "tips10yPct": 0.076,
+      "broadUsd": 98.27,
+      "breakeven10yPct": 1.7,
+      "gldPrice": 137.86,
+      "cnEtf518880": 3.384
+    },
+    {
+      "ym": "2020-01",
+      "goldUsdOz": 1582.9,
+      "tips10yPct": 0.027,
+      "broadUsd": 97.39,
+      "breakeven10yPct": 1.493,
+      "gldPrice": 149.33,
+      "cnEtf518880": 3.623
+    },
+    {
+      "ym": "2020-02",
+      "goldUsdOz": 1564.1,
+      "tips10yPct": -0.09,
+      "broadUsd": 98.13,
+      "breakeven10yPct": 1.217,
+      "gldPrice": 148.38,
+      "cnEtf518880": 3.586
+    },
+    {
+      "ym": "2020-04",
+      "goldUsdOz": 1684.2,
+      "tips10yPct": -0.441,
+      "broadUsd": 99.02,
+      "breakeven10yPct": 1.063,
+      "gldPrice": 158.8,
+      "cnEtf518880": 3.864
+    },
+    {
+      "ym": "2020-05",
+      "goldUsdOz": 1751.7,
+      "tips10yPct": -0.539,
+      "broadUsd": 98.34,
+      "breakeven10yPct": 1.187,
+      "gldPrice": 162.91,
+      "cnEtf518880": 3.914
+    },
+    {
+      "ym": "2020-06",
+      "goldUsdOz": 1800.5,
+      "tips10yPct": -0.657,
+      "broadUsd": 97.39,
+      "breakeven10yPct": 1.31,
+      "gldPrice": 167.37,
+      "cnEtf518880": 4.216
+    },
+    {
+      "ym": "2020-07",
+      "goldUsdOz": 1962.8,
+      "tips10yPct": -0.891,
+      "broadUsd": 93.49,
+      "breakeven10yPct": 1.427,
+      "gldPrice": 185.43,
+      "cnEtf518880": 4.123
+    },
+    {
+      "ym": "2020-08",
+      "goldUsdOz": 1978.6,
+      "tips10yPct": -0.85,
+      "broadUsd": 92.14,
+      "breakeven10yPct": 1.543,
+      "gldPrice": 184.83,
+      "cnEtf518880": 3.974
+    },
+    {
+      "ym": "2020-09",
+      "goldUsdOz": 1895.5,
+      "tips10yPct": -0.983,
+      "broadUsd": 93.89,
+      "breakeven10yPct": 1.66,
+      "gldPrice": 177.12,
+      "cnEtf518880": 3.897
+    },
+    {
+      "ym": "2020-10",
+      "goldUsdOz": 1879.9,
+      "tips10yPct": -0.897,
+      "broadUsd": 94.04,
+      "breakeven10yPct": 1.757,
+      "gldPrice": 176.2,
+      "cnEtf518880": 3.628
+    },
+    {
+      "ym": "2020-12",
+      "goldUsdOz": 1895.1,
+      "tips10yPct": -1.033,
+      "broadUsd": 89.94,
+      "breakeven10yPct": 1.95,
+      "gldPrice": 178.36,
+      "cnEtf518880": 3.778
+    },
+    {
+      "ym": "2021-01",
+      "goldUsdOz": 1847.3,
+      "tips10yPct": -0.977,
+      "broadUsd": 90.58,
+      "breakeven10yPct": 2.07,
+      "gldPrice": 172.61,
+      "cnEtf518880": 3.613
+    },
+    {
+      "ym": "2021-02",
+      "goldUsdOz": 1728.8,
+      "tips10yPct": -0.73,
+      "broadUsd": 90.93,
+      "breakeven10yPct": 2.19,
+      "gldPrice": 161.81,
+      "cnEtf518880": 3.495
+    },
+    {
+      "ym": "2021-03",
+      "goldUsdOz": 1713.8,
+      "tips10yPct": -0.564,
+      "broadUsd": 93.23,
+      "breakeven10yPct": 2.31,
+      "gldPrice": 159.96,
+      "cnEtf518880": 3.625
+    },
+    {
+      "ym": "2021-04",
+      "goldUsdOz": 1767.7,
+      "tips10yPct": -0.689,
+      "broadUsd": 91.28,
+      "breakeven10yPct": 2.32,
+      "gldPrice": 165.66,
+      "cnEtf518880": 3.828
+    },
+    {
+      "ym": "2021-05",
+      "goldUsdOz": 1902.5,
+      "tips10yPct": -0.749,
+      "broadUsd": 89.84,
+      "breakeven10yPct": 2.33,
+      "gldPrice": 178.38,
+      "cnEtf518880": 3.584
+    },
+    {
+      "ym": "2021-06",
+      "goldUsdOz": 1771.6,
+      "tips10yPct": -0.897,
+      "broadUsd": 92.44,
+      "breakeven10yPct": 2.34,
+      "gldPrice": 165.63,
+      "cnEtf518880": 3.72
+    },
+    {
+      "ym": "2021-07",
+      "goldUsdOz": 1812.6,
+      "tips10yPct": -1.104,
+      "broadUsd": 92.17,
+      "breakeven10yPct": 2.343,
+      "gldPrice": 169.82,
+      "cnEtf518880": 3.69
+    },
+    {
+      "ym": "2021-09",
+      "goldUsdOz": 1757.0,
+      "tips10yPct": -0.821,
+      "broadUsd": 94.25,
+      "breakeven10yPct": 2.35,
+      "gldPrice": 164.22,
+      "cnEtf518880": 3.609
+    },
+    {
+      "ym": "2021-10",
+      "goldUsdOz": 1783.9,
+      "tips10yPct": -0.85,
+      "broadUsd": 94.12,
+      "breakeven10yPct": 2.407,
+      "gldPrice": 166.65,
+      "cnEtf518880": 3.605
+    },
+    {
+      "ym": "2021-11",
+      "goldUsdOz": 1773.6,
+      "tips10yPct": -1.02,
+      "broadUsd": 95.99,
+      "breakeven10yPct": 2.463,
+      "gldPrice": 165.5,
+      "cnEtf518880": 3.643
+    },
+    {
+      "ym": "2021-12",
+      "goldUsdOz": 1828.6,
+      "tips10yPct": -1.008,
+      "broadUsd": 95.67,
+      "breakeven10yPct": 2.52,
+      "gldPrice": 170.96,
+      "cnEtf518880": 3.594
+    },
+    {
+      "ym": "2022-01",
+      "goldUsdOz": 1795.0,
+      "tips10yPct": -0.851,
+      "broadUsd": 96.54,
+      "breakeven10yPct": 2.633,
+      "gldPrice": 168.09,
+      "cnEtf518880": 3.787
+    },
+    {
+      "ym": "2022-02",
+      "goldUsdOz": 1900.7,
+      "tips10yPct": -0.908,
+      "broadUsd": 96.71,
+      "breakeven10yPct": 2.747,
+      "gldPrice": 178.38,
+      "cnEtf518880": 3.833
+    },
+    {
+      "ym": "2022-03",
+      "goldUsdOz": 1949.2,
+      "tips10yPct": -0.533,
+      "broadUsd": 98.31,
+      "breakeven10yPct": 2.86,
+      "gldPrice": 180.65,
+      "cnEtf518880": 3.942
+    },
+    {
+      "ym": "2022-04",
+      "goldUsdOz": 1911.7,
+      "tips10yPct": 0.134,
+      "broadUsd": 102.96,
+      "breakeven10yPct": 2.753,
+      "gldPrice": 176.91,
+      "cnEtf518880": 3.877
+    },
+    {
+      "ym": "2022-06",
+      "goldUsdOz": 1807.3,
+      "tips10yPct": 0.432,
+      "broadUsd": 104.69,
+      "breakeven10yPct": 2.54,
+      "gldPrice": 168.46,
+      "cnEtf518880": 3.749
+    },
+    {
+      "ym": "2022-07",
+      "goldUsdOz": 1762.9,
+      "tips10yPct": 0.179,
+      "broadUsd": 105.9,
+      "breakeven10yPct": 2.463,
+      "gldPrice": 164.1,
+      "cnEtf518880": 3.758
+    },
+    {
+      "ym": "2022-08",
+      "goldUsdOz": 1726.2,
+      "tips10yPct": 0.746,
+      "broadUsd": 108.7,
+      "breakeven10yPct": 2.387,
+      "gldPrice": 159.27,
+      "cnEtf518880": 3.783
+    },
+    {
+      "ym": "2022-09",
+      "goldUsdOz": 1672.0,
+      "tips10yPct": 1.494,
+      "broadUsd": 112.12,
+      "breakeven10yPct": 2.31,
+      "gldPrice": 154.67,
+      "cnEtf518880": 3.807
+    },
+    {
+      "ym": "2022-10",
+      "goldUsdOz": 1640.7,
+      "tips10yPct": 1.784,
+      "broadUsd": 111.53,
+      "breakeven10yPct": 2.293,
+      "gldPrice": 151.91,
+      "cnEtf518880": 3.944
+    },
+    {
+      "ym": "2022-11",
+      "goldUsdOz": 1746.0,
+      "tips10yPct": 1.426,
+      "broadUsd": 105.95,
+      "breakeven10yPct": 2.277,
+      "gldPrice": 164.81,
+      "cnEtf518880": 3.988
+    },
+    {
+      "ym": "2022-12",
+      "goldUsdOz": 1826.2,
+      "tips10yPct": 1.619,
+      "broadUsd": 103.52,
+      "breakeven10yPct": 2.26,
+      "gldPrice": 169.64,
+      "cnEtf518880": 4.069
+    },
+    {
+      "ym": "2023-02",
+      "goldUsdOz": 1836.7,
+      "tips10yPct": 1.669,
+      "broadUsd": 104.87,
+      "breakeven10yPct": 2.247,
+      "gldPrice": 169.78,
+      "cnEtf518880": 4.281
+    },
+    {
+      "ym": "2023-03",
+      "goldUsdOz": 1969.0,
+      "tips10yPct": 1.254,
+      "broadUsd": 102.51,
+      "breakeven10yPct": 2.24,
+      "gldPrice": 183.22,
+      "cnEtf518880": 4.298
+    },
+    {
+      "ym": "2023-04",
+      "goldUsdOz": 1999.1,
+      "tips10yPct": 1.219,
+      "broadUsd": 101.67,
+      "breakeven10yPct": 2.233,
+      "gldPrice": 184.8,
+      "cnEtf518880": 4.365
+    },
+    {
+      "ym": "2023-05",
+      "goldUsdOz": 1963.9,
+      "tips10yPct": 1.41,
+      "broadUsd": 104.32,
+      "breakeven10yPct": 2.227,
+      "gldPrice": 182.32,
+      "cnEtf518880": 4.349
+    },
+    {
+      "ym": "2023-06",
+      "goldUsdOz": 1929.4,
+      "tips10yPct": 1.599,
+      "broadUsd": 102.91,
+      "breakeven10yPct": 2.22,
+      "gldPrice": 178.27,
+      "cnEtf518880": 4.409
+    },
+    {
+      "ym": "2023-07",
+      "goldUsdOz": 1970.5,
+      "tips10yPct": 1.691,
+      "broadUsd": 101.86,
+      "breakeven10yPct": 2.268,
+      "gldPrice": 182.35,
+      "cnEtf518880": 4.494
+    },
+    {
+      "ym": "2023-08",
+      "goldUsdOz": 1965.9,
+      "tips10yPct": 1.778,
+      "broadUsd": 103.62,
+      "breakeven10yPct": 2.315,
+      "gldPrice": 180.02,
+      "cnEtf518880": 4.331
+    },
+    {
+      "ym": "2023-09",
+      "goldUsdOz": 1866.1,
+      "tips10yPct": 2.21,
+      "broadUsd": 106.17,
+      "breakeven10yPct": 2.363,
+      "gldPrice": 171.45,
+      "cnEtf518880": 4.62
+    },
+    {
+      "ym": "2023-11",
+      "goldUsdOz": 2038.1,
+      "tips10yPct": 2.052,
+      "broadUsd": 103.5,
+      "breakeven10yPct": 2.3,
+      "gldPrice": 188.75,
+      "cnEtf518880": 4.639
+    },
+    {
+      "ym": "2023-12",
+      "goldUsdOz": 2071.8,
+      "tips10yPct": 1.676,
+      "broadUsd": 101.33,
+      "breakeven10yPct": 2.19,
+      "gldPrice": 191.17,
+      "cnEtf518880": 4.653
+    },
+    {
+      "ym": "2024-01",
+      "goldUsdOz": 2048.4,
+      "tips10yPct": 1.727,
+      "broadUsd": 103.27,
+      "breakeven10yPct": 2.24,
+      "gldPrice": 188.45,
+      "cnEtf518880": 4.647
+    },
+    {
+      "ym": "2024-02",
+      "goldUsdOz": 2054.7,
+      "tips10yPct": 1.962,
+      "broadUsd": 104.16,
+      "breakeven10yPct": 2.29,
+      "gldPrice": 189.31,
+      "cnEtf518880": 5.126
+    },
+    {
+      "ym": "2024-03",
+      "goldUsdOz": 2217.4,
+      "tips10yPct": 1.866,
+      "broadUsd": 104.55,
+      "breakeven10yPct": 2.34,
+      "gldPrice": 205.72,
+      "cnEtf518880": 5.286
+    },
+    {
+      "ym": "2024-04",
+      "goldUsdOz": 2302.9,
+      "tips10yPct": 2.296,
+      "broadUsd": 106.22,
+      "breakeven10yPct": 2.39,
+      "gldPrice": 211.87,
+      "cnEtf518880": 5.343
+    },
+    {
+      "ym": "2024-05",
+      "goldUsdOz": 2322.9,
+      "tips10yPct": 2.174,
+      "broadUsd": 104.67,
+      "breakeven10yPct": 2.34,
+      "gldPrice": 215.3,
+      "cnEtf518880": 5.305
+    },
+    {
+      "ym": "2024-06",
+      "goldUsdOz": 2339.6,
+      "tips10yPct": 2.053,
+      "broadUsd": 105.87,
+      "breakeven10yPct": 2.29,
+      "gldPrice": 215.01,
+      "cnEtf518880": 5.436
+    },
+    {
+      "ym": "2024-07",
+      "goldUsdOz": 2426.5,
+      "tips10yPct": 1.869,
+      "broadUsd": 104.1,
+      "breakeven10yPct": 2.24,
+      "gldPrice": 226.55,
+      "cnEtf518880": 5.522
+    },
+    {
+      "ym": "2024-08",
+      "goldUsdOz": 2527.6,
+      "tips10yPct": 1.721,
+      "broadUsd": 101.7,
+      "breakeven10yPct": 2.19,
+      "gldPrice": 231.29,
+      "cnEtf518880": 5.707
+    },
+    {
+      "ym": "2024-10",
+      "goldUsdOz": 2749.3,
+      "tips10yPct": 2.084,
+      "broadUsd": 103.98,
+      "breakeven10yPct": 2.2,
+      "gldPrice": 253.51,
+      "cnEtf518880": 5.923
+    },
+    {
+      "ym": "2024-11",
+      "goldUsdOz": 2657.0,
+      "tips10yPct": 1.918,
+      "broadUsd": 105.74,
+      "breakeven10yPct": 2.26,
+      "gldPrice": 245.59,
+      "cnEtf518880": 5.928
+    },
+    {
+      "ym": "2025-01",
+      "goldUsdOz": 2812.5,
+      "tips10yPct": 2.246,
+      "broadUsd": 108.37,
+      "breakeven10yPct": 2.323,
+      "gldPrice": 258.56,
+      "cnEtf518880": 6.444
+    },
+    {
+      "ym": "2025-02",
+      "goldUsdOz": 2848.5,
+      "tips10yPct": 1.904,
+      "broadUsd": 107.61,
+      "breakeven10yPct": 2.327,
+      "gldPrice": 263.27,
+      "cnEtf518880": 7.012
+    },
+    {
+      "ym": "2025-03",
+      "goldUsdOz": 3122.8,
+      "tips10yPct": 1.916,
+      "broadUsd": 104.21,
+      "breakeven10yPct": 2.33,
+      "gldPrice": 288.14,
+      "cnEtf518880": 7.471
+    },
+    {
+      "ym": "2025-04",
+      "goldUsdOz": 3319.1,
+      "tips10yPct": 1.844,
+      "broadUsd": 99.47,
+      "breakeven10yPct": 2.333,
+      "gldPrice": 303.77,
+      "cnEtf518880": 7.369
+    },
+    {
+      "ym": "2025-05",
+      "goldUsdOz": 3288.9,
+      "tips10yPct": 2.079,
+      "broadUsd": 99.33,
+      "breakeven10yPct": 2.337,
+      "gldPrice": 303.6,
+      "cnEtf518880": 7.314
+    },
+    {
+      "ym": "2025-07",
+      "goldUsdOz": 3293.2,
+      "tips10yPct": 2.018,
+      "broadUsd": 100.03,
+      "breakeven10yPct": 2.342,
+      "gldPrice": 302.96,
+      "cnEtf518880": 7.486
+    },
+    {
+      "ym": "2025-08",
+      "goldUsdOz": 3516.1,
+      "tips10yPct": 1.884,
+      "broadUsd": 97.77,
+      "breakeven10yPct": 2.343,
+      "gldPrice": 318.07,
+      "cnEtf518880": 8.339
+    },
+    {
+      "ym": "2025-09",
+      "goldUsdOz": 3873.2,
+      "tips10yPct": 1.803,
+      "broadUsd": 97.77,
+      "breakeven10yPct": 2.345,
+      "gldPrice": 355.47,
+      "cnEtf518880": 8.794
+    },
+    {
+      "ym": "2025-10",
+      "goldUsdOz": 3996.5,
+      "tips10yPct": 1.754,
+      "broadUsd": 99.8,
+      "breakeven10yPct": 2.347,
+      "gldPrice": 368.12,
+      "cnEtf518880": 9.067
+    },
+    {
+      "ym": "2025-11",
+      "goldUsdOz": 4254.9,
+      "tips10yPct": 1.669,
+      "broadUsd": 99.46,
+      "breakeven10yPct": 2.348,
+      "gldPrice": 387.88,
+      "cnEtf518880": 9.301
+    },
+    {
+      "ym": "2025-12",
+      "goldUsdOz": 4341.1,
+      "tips10yPct": 1.813,
+      "broadUsd": 98.28,
+      "breakeven10yPct": 2.35,
+      "gldPrice": 396.31,
+      "cnEtf518880": 11.009
+    },
+    {
+      "ym": "2026-01",
+      "goldUsdOz": 4745.1,
+      "tips10yPct": 1.889,
+      "broadUsd": 96.99,
+      "breakeven10yPct": 2.352,
+      "gldPrice": 444.95,
+      "cnEtf518880": 10.933
+    },
+    {
+      "ym": "2026-04",
+      "goldUsdOz": 4629.6,
+      "tips10yPct": 2.033,
+      "broadUsd": 98.08,
+      "breakeven10yPct": 2.357,
+      "gldPrice": 423.66,
+      "cnEtf518880": 9.397
+    },
+    {
+      "ym": "2026-05",
+      "goldUsdOz": 4593.0,
+      "tips10yPct": 2.095,
+      "broadUsd": 98.91,
+      "breakeven10yPct": 2.358,
+      "gldPrice": 417.12,
+      "cnEtf518880": 8.378
+    },
+    {
+      "ym": "2026-06",
+      "goldUsdOz": 4038.5,
+      "tips10yPct": 2.058,
+      "broadUsd": 101.19,
+      "breakeven10yPct": 2.36,
+      "gldPrice": 368.38,
+      "cnEtf518880": 8.433
+    },
+    {
+      "ym": "2026-07",
+      "goldUsdOz": 4107.0,
+      "tips10yPct": 2.382,
+      "broadUsd": 99.8,
+      "breakeven10yPct": 2.363,
+      "gldPrice": 371.54,
+      "cnEtf518880": 9.135
+    },
+    {
+      "ym": "2026-08",
+      "goldUsdOz": 4481.5,
+      "tips10yPct": 2.391,
+      "broadUsd": 99.43,
+      "breakeven10yPct": 2.367,
+      "gldPrice": 408.42,
+      "cnEtf518880": 8.633
+    },
+    {
+      "ym": "2026-09",
+      "goldUsdOz": 4186.7,
+      "tips10yPct": 2.923,
+      "broadUsd": 101.45,
+      "breakeven10yPct": 2.37,
+      "gldPrice": 380.84,
+      "cnEtf518880": 8.115
+    },
+    {
+      "ym": "2026-10",
+      "goldUsdOz": 3898.9,
+      "tips10yPct": 2.556,
+      "broadUsd": 101.88,
+      "breakeven10yPct": 2.373,
+      "gldPrice": 355.78,
+      "cnEtf518880": 7.442
+    },
+    {
+      "ym": "2026-12",
+      "goldUsdOz": 3735.1,
+      "tips10yPct": 2.509,
+      "broadUsd": 105.32,
+      "breakeven10yPct": 2.38,
+      "gldPrice": 338.14,
+      "cnEtf518880": 7.473
+    }
+  ]
+}

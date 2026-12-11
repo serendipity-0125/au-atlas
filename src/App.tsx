@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import {
   CAMERA_PRESETS,
   COMPANY_GROUPS,
@@ -20,6 +20,7 @@ import type {
   ThematicLayer,
 } from './types/mine';
 import { useMarketSnapshot } from './hooks/useMarketSnapshot';
+import { useMacroAlpha } from './hooks/useMacroAlpha';
 import { MineMap } from './components/MineMap';
 import {
   TopBar,
@@ -29,19 +30,70 @@ import {
 import { Sidebar, type SortKey } from './components/Sidebar';
 import { MineDossier } from './components/MineDossier';
 import { AboutModal } from './components/AboutModal';
-import { GoldChainPage } from './components/GoldChainPage';
-import { CompanyDirectoryPage } from './components/CompanyDirectoryPage';
-import { ValuationToolkitPage } from './components/ValuationToolkitPage';
-import { AhGoldEarningsPage } from './components/AhGoldEarningsPage';
-import { SupplyDisruptionPage } from './components/SupplyDisruptionPage';
-import { CopperAtlasView } from './components/CopperAtlasView';
-import { CopperCompanyDirectoryPage } from './components/CopperCompanyDirectoryPage';
-import { CopperValuationPage } from './components/CopperValuationPage';
-import { CopperDisruptionPage } from './components/CopperDisruptionPage';
-import { CopperChainPage } from './components/CopperChainPage';
+
+// Route-Level Code Splitting for Non-Initial Heavy Workbenches
+const CompanyDirectoryPage = lazy(() =>
+  import('./components/CompanyDirectoryPage').then((m) => ({
+    default: m.CompanyDirectoryPage,
+  }))
+);
+const ValuationToolkitPage = lazy(() =>
+  import('./components/ValuationToolkitPage').then((m) => ({
+    default: m.ValuationToolkitPage,
+  }))
+);
+const MacroAlphaLabPage = lazy(() =>
+  import('./components/MacroAlphaLabPage').then((m) => ({
+    default: m.MacroAlphaLabPage,
+  }))
+);
+const SupplyDisruptionPage = lazy(() =>
+  import('./components/SupplyDisruptionPage').then((m) => ({
+    default: m.SupplyDisruptionPage,
+  }))
+);
+const GoldChainPage = lazy(() =>
+  import('./components/GoldChainPage').then((m) => ({
+    default: m.GoldChainPage,
+  }))
+);
+const CopperAtlasView = lazy(() =>
+  import('./components/CopperAtlasView').then((m) => ({
+    default: m.CopperAtlasView,
+  }))
+);
+const CopperCompanyDirectoryPage = lazy(() =>
+  import('./components/CopperCompanyDirectoryPage').then((m) => ({
+    default: m.CopperCompanyDirectoryPage,
+  }))
+);
+const CopperValuationPage = lazy(() =>
+  import('./components/CopperValuationPage').then((m) => ({
+    default: m.CopperValuationPage,
+  }))
+);
+const CopperDisruptionPage = lazy(() =>
+  import('./components/CopperDisruptionPage').then((m) => ({
+    default: m.CopperDisruptionPage,
+  }))
+);
+const CopperChainPage = lazy(() =>
+  import('./components/CopperChainPage').then((m) => ({
+    default: m.CopperChainPage,
+  }))
+);
+
+function WorkspaceFallback() {
+  return (
+    <div className="fixed top-12 right-0 bottom-0 left-0 z-20 flex items-center justify-center bg-[var(--bg-paper)] font-mono-num text-xs text-[var(--ink-muted)]">
+      正在载入研究工作台模块...
+    </div>
+  );
+}
 
 export default function App() {
   const { snapshot } = useMarketSnapshot();
+  const { macroData } = useMacroAlpha();
 
   const [activeCommodity, setActiveCommodity] =
     useState<ActiveCommodity>('Au');
@@ -317,7 +369,7 @@ export default function App() {
         projection={projection}
         onCommodityChange={(c) => {
           setActiveCommodity(c);
-          if (c === 'Cu' && activePage === 'earnings') {
+          if (c === 'Cu' && activePage === 'macro') {
             setActivePage('valuation');
           }
         }}
@@ -423,89 +475,89 @@ export default function App() {
         )}
       </div>
 
-      {activeCommodity === 'Au' && activePage === 'companies' && (
-        <CompanyDirectoryPage
-          initialCompanyGroup={focusedCompanyGroup}
-          onSelectMineOnMap={handleSelectMineFromDirectory}
-          onFilterCompanyOnMap={handleNavigateToMapWithCompany}
-        />
-      )}
+      <Suspense fallback={<WorkspaceFallback />}>
+        {activeCommodity === 'Au' && activePage === 'companies' && (
+          <CompanyDirectoryPage
+            initialCompanyGroup={focusedCompanyGroup}
+            onSelectMineOnMap={handleSelectMineFromDirectory}
+            onFilterCompanyOnMap={handleNavigateToMapWithCompany}
+          />
+        )}
 
-      {activeCommodity === 'Au' && activePage === 'valuation' && (
-        <ValuationToolkitPage
-          snapshot={snapshot}
-          onOpenCompanyProfile={handleOpenCompanyProfile}
-          onFilterCompanyOnMap={handleNavigateToMapWithCompany}
-        />
-      )}
+        {activeCommodity === 'Au' && activePage === 'valuation' && (
+          <ValuationToolkitPage
+            snapshot={snapshot}
+            royaltyPeers={macroData.royaltyPeers}
+            onOpenCompanyProfile={handleOpenCompanyProfile}
+            onFilterCompanyOnMap={handleNavigateToMapWithCompany}
+            onSelectMineOnMap={handleSelectMineFromDirectory}
+          />
+        )}
 
-      {activeCommodity === 'Au' && activePage === 'earnings' && (
-        <AhGoldEarningsPage
-          snapshot={snapshot}
-          onOpenCompanyProfile={handleOpenCompanyProfile}
-          onFilterCompanyOnMap={handleNavigateToMapWithCompany}
-        />
-      )}
+        {activeCommodity === 'Au' && activePage === 'macro' && (
+          <MacroAlphaLabPage snapshot={snapshot} macroData={macroData} />
+        )}
 
-      {activeCommodity === 'Au' && activePage === 'disruptions' && (
-        <SupplyDisruptionPage
-          onSelectMineOnMap={handleSelectMineFromDirectory}
-          onOpenCompanyProfile={handleOpenCompanyProfile}
-        />
-      )}
+        {activeCommodity === 'Au' && activePage === 'disruptions' && (
+          <SupplyDisruptionPage
+            onSelectMineOnMap={handleSelectMineFromDirectory}
+            onOpenCompanyProfile={handleOpenCompanyProfile}
+          />
+        )}
 
-      {activeCommodity === 'Au' && activePage === 'chain' && (
-        <GoldChainPage
-          onNavigateToMapWithCompany={handleNavigateToMapWithCompany}
-        />
-      )}
+        {activeCommodity === 'Au' && activePage === 'chain' && (
+          <GoldChainPage
+            onNavigateToMapWithCompany={handleNavigateToMapWithCompany}
+          />
+        )}
 
-      {/* ==================== COPPER (CU·ATLAS) VIEWS ==================== */}
-      <div className={isCopperMapVisible ? 'block h-full w-full' : 'hidden'}>
-        <CopperAtlasView
-          spotCopperUsdTon={snapshot.benchmarks.spotCopperUsdTon}
-          mapMode={mapMode}
-          thematicLayer={copperThematicLayer}
-          showBelts={showCopperBelts}
-          projection={projection}
-          selectedCompany={selectedCopperCompany}
-          selectedMine={selectedCopperMine}
-          flyToRequest={copperFlyToRequest}
-          onCompanyChange={setSelectedCopperCompany}
-          onSelectMine={setSelectedCopperMine}
-          onFlyToPitSatellite={handleFlyToCopperPitSatellite}
-          onOpenCompanyProfile={handleOpenCopperCompanyProfile}
-        />
-      </div>
+        {/* ==================== COPPER (CU·ATLAS) VIEWS ==================== */}
+        {activeCommodity === 'Cu' && isCopperMapVisible && (
+          <CopperAtlasView
+            spotCopperUsdTon={snapshot.benchmarks.spotCopperUsdTon}
+            mapMode={mapMode}
+            thematicLayer={copperThematicLayer}
+            showBelts={showCopperBelts}
+            projection={projection}
+            selectedCompany={selectedCopperCompany}
+            selectedMine={selectedCopperMine}
+            flyToRequest={copperFlyToRequest}
+            onCompanyChange={setSelectedCopperCompany}
+            onSelectMine={setSelectedCopperMine}
+            onFlyToPitSatellite={handleFlyToCopperPitSatellite}
+            onOpenCompanyProfile={handleOpenCopperCompanyProfile}
+          />
+        )}
 
-      {activeCommodity === 'Cu' && activePage === 'companies' && (
-        <CopperCompanyDirectoryPage
-          initialCompanyGroup={focusedCopperCompany}
-          onSelectMineOnMap={handleSelectCopperMineFromDirectory}
-          onFilterCompanyOnMap={handleNavigateToCopperMapWithCompany}
-        />
-      )}
+        {activeCommodity === 'Cu' && activePage === 'companies' && (
+          <CopperCompanyDirectoryPage
+            initialCompanyGroup={focusedCopperCompany}
+            onSelectMineOnMap={handleSelectCopperMineFromDirectory}
+            onFilterCompanyOnMap={handleNavigateToCopperMapWithCompany}
+          />
+        )}
 
-      {activeCommodity === 'Cu' && activePage === 'valuation' && (
-        <CopperValuationPage
-          snapshot={snapshot}
-          onOpenCompanyProfile={handleOpenCopperCompanyProfile}
-          onFilterCompanyOnMap={handleNavigateToCopperMapWithCompany}
-        />
-      )}
+        {activeCommodity === 'Cu' && activePage === 'valuation' && (
+          <CopperValuationPage
+            snapshot={snapshot}
+            onOpenCompanyProfile={handleOpenCopperCompanyProfile}
+            onFilterCompanyOnMap={handleNavigateToCopperMapWithCompany}
+          />
+        )}
 
-      {activeCommodity === 'Cu' && activePage === 'disruptions' && (
-        <CopperDisruptionPage
-          onSelectMineOnMap={handleSelectCopperMineFromDirectory}
-          onOpenCompanyProfile={handleOpenCopperCompanyProfile}
-        />
-      )}
+        {activeCommodity === 'Cu' && activePage === 'disruptions' && (
+          <CopperDisruptionPage
+            onSelectMineOnMap={handleSelectCopperMineFromDirectory}
+            onOpenCompanyProfile={handleOpenCopperCompanyProfile}
+          />
+        )}
 
-      {activeCommodity === 'Cu' && activePage === 'chain' && (
-        <CopperChainPage
-          onNavigateToMapWithCompany={handleNavigateToCopperMapWithCompany}
-        />
-      )}
+        {activeCommodity === 'Cu' && activePage === 'chain' && (
+          <CopperChainPage
+            onNavigateToMapWithCompany={handleNavigateToCopperMapWithCompany}
+          />
+        )}
+      </Suspense>
 
       {/* Research Terminal Specification & Author Modal */}
       <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />

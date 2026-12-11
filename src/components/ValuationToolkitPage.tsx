@@ -1,19 +1,28 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { GoldMine } from '../types/mine';
 import type { MarketSnapshot } from '../types/market';
+import type { RoyaltyPeerQuote } from '../utils/kalmanGoldEngine';
 import { GOLD_MINES } from '../data/goldMines';
 import {
   computeCompanyValuationRows,
   computeDynamicCostCurve,
   type CompanyValuationRow,
 } from '../utils/valuationEngine';
+import { AhGoldEarningsPage } from './AhGoldEarningsPage';
+import {
+  CutoffGradeAndGeologyPanel,
+  ReserveCliffAndRoyaltyPanel,
+} from './GoldMiningAlphaPanels';
 
 interface ValuationToolkitPageProps {
   snapshot: MarketSnapshot;
+  royaltyPeers: RoyaltyPeerQuote[];
   onOpenCompanyProfile: (companyGroup: string) => void;
   onFilterCompanyOnMap: (companyGroup: string) => void;
+  onSelectMineOnMap: (mine: GoldMine) => void;
 }
 
-type ToolkitTab = 'valuation' | 'costCurve' | 'calculators';
+type ToolkitTab = 'valuation' | 'ahScreener' | 'costCurve' | 'maRoyalty';
 type ValSortKey =
   | 'impliedGold'
   | 'discount'
@@ -26,8 +35,10 @@ const TROY_OZ_GRAMS = 31.1034768;
 
 export function ValuationToolkitPage({
   snapshot,
+  royaltyPeers,
   onOpenCompanyProfile,
   onFilterCompanyOnMap,
+  onSelectMineOnMap,
 }: ValuationToolkitPageProps) {
   const [activeTab, setActiveTab] = useState<ToolkitTab>('valuation');
 
@@ -208,27 +219,28 @@ export function ValuationToolkitPage({
           <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
             <div>
               <h1 className="font-serif-editorial text-[24px] font-bold text-[var(--ink-primary)]">
-                买方估值矩阵、动态成本曲线与案头换算台
+                黄金买方估值、A/H 季报选股、地质经济与并购研究总台
               </h1>
               <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
-                打通微观矿山资产与二级市场选股定价：SOTP 多金属剥离反推隐含金价、多因子宏观冲击动态成本曲线、中外会计口径桥接。
+                打通全球 SOTP 隐含金价、20 家中资 A/H 季报克金拆解、动态 AISC 边界品位悖论、以及储量悬崖 M&amp;A 与 Royalty 金属流对照。
               </p>
             </div>
 
-            {/* Sub-Tab Switcher */}
-            <div className="flex border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs">
+            {/* 4-Way Refined Sub-Tab Switcher */}
+            <div className="flex flex-wrap border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs">
               {(
                 [
-                  { key: 'valuation', label: '01 · 矿企隐含金价矩阵' },
-                  { key: 'costCurve', label: '02 · 动态成本曲线发生器' },
-                  { key: 'calculators', label: '03 · 成本桥接与比价工具' },
+                  { key: 'valuation', label: '01 · 全球 SOTP 隐含金价与比价' },
+                  { key: 'ahScreener', label: '02 · A/H 季报前瞻与吨金选股' },
+                  { key: 'costCurve', label: '03 · 动态 AISC 与边界品位悖论' },
+                  { key: 'maRoyalty', label: '04 · 储量悬崖 M&A 与金属流' },
                 ] as const
               ).map((t, i) => (
                 <button
                   key={t.key}
                   type="button"
                   onClick={() => setActiveTab(t.key)}
-                  className={`px-3.5 py-1.5 font-semibold transition ${
+                  className={`px-3 py-1.5 font-semibold transition ${
                     i > 0 ? 'border-l border-[var(--border-strong)]' : ''
                   } ${
                     activeTab === t.key
@@ -242,6 +254,28 @@ export function ValuationToolkitPage({
             </div>
           </div>
         </header>
+
+        {/* TAB 02: EMBEDDED A/H-SHARE GOLD QUARTERLY EARNINGS & UNIT MCAP SCREENER */}
+        {activeTab === 'ahScreener' && (
+          <AhGoldEarningsPage
+            embedded
+            snapshot={snapshot}
+            onOpenCompanyProfile={onOpenCompanyProfile}
+            onFilterCompanyOnMap={onFilterCompanyOnMap}
+          />
+        )}
+
+        {/* TAB 04: RESERVE CLIFF M&A MATRIX & ROYALTY STREAMING BENCHMARK */}
+        {activeTab === 'maRoyalty' && (
+          <div className="pt-5 pb-10">
+            <ReserveCliffAndRoyaltyPanel
+              snapshot={snapshot}
+              royaltyPeers={royaltyPeers}
+              onOpenCompanyProfile={onOpenCompanyProfile}
+              onSelectMineOnMap={onSelectMineOnMap}
+            />
+          </div>
+        )}
 
         {/* ====================================================================
             TAB 1: SOTP VALUATION & MARKET-IMPLIED GOLD PRICE MATRIX
@@ -820,14 +854,22 @@ export function ValuationToolkitPage({
                 </div>
               </div>
             </div>
+
+            {/* Cut-off Grade Paradox Simulator & 106-Mine Log-Log Grade-Tonnage Diagram */}
+            <div className="mt-6">
+              <CutoffGradeAndGeologyPanel
+                spotGoldUsdOz={snapshot.benchmarks.spotGoldUsdOz}
+                onSelectMineOnMap={onSelectMineOnMap}
+              />
+            </div>
           </div>
         )}
 
         {/* ====================================================================
-            TAB 3: ANALYST DESK CALCULATORS (RMB/g <-> AISC BRIDGE & ARBITRAGE)
+            ANALYST DESK CALCULATORS (APPENDED UNDER TAB 01 VALUATION FOR SEAMLESS ACCESS)
             ==================================================================== */}
-        {activeTab === 'calculators' && (
-          <div className="grid grid-cols-1 gap-6 pt-5 lg:grid-cols-2">
+        {activeTab === 'valuation' && (
+          <div className="grid grid-cols-1 gap-6 pt-6 pb-10 lg:grid-cols-2">
             {/* Left Calculator: Domestic RMB/g to International AISC ($/oz) Bridge */}
             <div className="border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 text-xs">
               <div className="font-mono-num text-[10px] font-semibold tracking-widest text-[var(--mineral-gold)]">
