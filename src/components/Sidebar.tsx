@@ -11,12 +11,16 @@ import {
   getCostTier,
   getCostTierColor,
   getMethodLabel,
+  isFlagshipMine,
+  getMineStatusColor,
   getRegionLabel,
 } from '../data/goldMines';
 
+import { MineFilters, type MineFilterProps } from './MineFilters';
+
 export type SortKey = 'output' | 'aisc' | 'reserves';
 
-interface SidebarProps {
+interface SidebarProps extends MineFilterProps {
   mines: GoldMine[];
   selectedMineId: string | null;
   collapsed: boolean;
@@ -51,12 +55,13 @@ const REGIONS: (Region | 'ALL')[] = [
   'Eurasia',
 ];
 
-const METHODS: (MiningMethod | 'ALL')[] = ['ALL', 'Open Pit', 'Underground', 'Combined'];
+const METHODS: (MiningMethod | 'ALL')[] = ['ALL', 'Open Pit', 'Underground', 'Combined', 'Undisclosed'];
 
 const COST_TIERS: { key: CostTier | 'ALL'; label: string }[] = [
   { key: 'ALL', label: 'AISC 全部' },
   { key: 'low', label: 'AISC <$1000' },
   { key: 'mid', label: 'AISC $1000–1300' },
+  { key: 'unknown', label: 'AISC 未披露' },
   { key: 'high', label: 'AISC >$1300' },
 ];
 
@@ -83,8 +88,10 @@ export function Sidebar({
   onSortChange,
   onResetFilters,
   onSelectMine,
+  ...mineFilters
 }: SidebarProps) {
   const hasActiveFilter =
+    mineFilters.onlyFlagship || mineFilters.selectedStatus !== 'ALL' ||
     searchQuery.trim() !== '' ||
     selectedSegment !== 'ALL' ||
     selectedCompany !== 'ALL' ||
@@ -216,6 +223,8 @@ export function Sidebar({
           </select>
         </div>
 
+        <MineFilters {...mineFilters} />
+
         {/* Region Inline Filter */}
         <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[10.5px]">
           {REGIONS.map((region) => {
@@ -240,7 +249,7 @@ export function Sidebar({
 
       {/* Bloomberg-style Sticky Terminal Table Header */}
       <div className="grid grid-cols-[1fr_52px_54px] items-center border-b border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-1.5 text-[10px] font-semibold text-[var(--ink-secondary)]">
-        <span>矿山 / 上市代码 ({mines.length})</span>
+        <span>矿山 / 状态 ({mines.length})</span>
         <button
           type="button"
           onClick={() => onSortChange(sortBy === 'output' ? 'reserves' : 'output')}
@@ -314,25 +323,24 @@ export function Sidebar({
                       {mine.nameCn}
                     </span>
                   </div>
-                  <div className="truncate pl-4 text-[10px] text-[var(--ink-muted)]">
-                    {mine.companyGroup} ·{' '}
-                    <span className="font-mono-num text-[9.5px]">
-                      {mine.ticker.split(' / ')[0]}
-                    </span>
+                  <div className="flex items-baseline gap-0.5 pl-4 text-[10px] whitespace-nowrap text-[var(--ink-muted)]">
+                    <span className="truncate">{mine.companyGroup}{mine.groupOnly && '（集团）'}</span> ·{' '}
+                    <span style={{ color: getMineStatusColor(mine.status) }}>{mine.status}</span>
+                    {isFlagshipMine(mine) && ' · 主力'}
                   </div>
                 </div>
 
                 <div className="text-right font-mono-num text-[11px] font-semibold text-[var(--ink-primary)]">
                   {sortBy === 'reserves'
-                    ? mine.reservesTonnes.toLocaleString()
-                    : mine.outputTonnes.toFixed(1)}
+                    ? mine.reservesTonnes?.toLocaleString() ?? '—'
+                    : mine.outputTonnes === null ? '—' : mine.outputTonnes.toFixed(mine.outputTonnes < 0.1 ? 2 : 1)}
                 </div>
 
                 <div
                   className="text-right font-mono-num text-[10.5px] font-semibold"
                   style={{ color: tierColor }}
                 >
-                  ${mine.aiscUsdPerOz}
+                  {mine.aiscUsdPerOz == null ? '—' : `$${mine.aiscUsdPerOz}`}
                 </div>
               </button>
             );

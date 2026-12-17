@@ -1,7 +1,9 @@
-import type { AnnualProductionPoint } from '../types/mine';
+import type { AnnualProductionPoint, MineStatus } from '../types/mine';
 
 interface ProductionChartProps {
   history: AnnualProductionPoint[];
+  status: MineStatus;
+  reported?: boolean;
 }
 
 /**
@@ -9,7 +11,14 @@ interface ProductionChartProps {
  * precise value labels, and explicit visual distinction between Actuals (2020-2023)
  * and Estimate (2024E).
  */
-export function ProductionChart({ history }: ProductionChartProps) {
+export function ProductionChart({ history, status, reported }: ProductionChartProps) {
+  if (!history.length) {
+    return (
+      <p className="text-[11px] leading-relaxed text-[var(--ink-muted)]">
+        该矿山处于{status}阶段，暂无独立历史年产量序列。
+      </p>
+    );
+  }
   const maxVal = Math.max(...history.map((p) => p.tonnes), 1);
   const yMax = Math.ceil(maxVal / 5) * 5 || Math.ceil(maxVal) || 1;
 
@@ -95,7 +104,7 @@ export function ProductionChart({ history }: ProductionChartProps) {
 
         {/* Slender bars */}
         {history.map((pt, idx) => {
-          const isEstimate = pt.year >= 2024;
+          const isEstimate = !reported && pt.year >= 2024;
           const cx = padLeft + slotW * idx + slotW / 2;
           const x = cx - barW / 2;
           const barH = pt.tonnes > 0 ? Math.max(2, (pt.tonnes / yMax) * plotH) : 0;
@@ -134,7 +143,7 @@ export function ProductionChart({ history }: ProductionChartProps) {
                 fontWeight="600"
                 fontFamily="JetBrains Mono, monospace"
               >
-                {pt.tonnes > 0 ? pt.tonnes.toFixed(1) : '0.0'}
+                {pt.tonnes > 0 ? pt.tonnes.toFixed(pt.tonnes < 0.1 ? 2 : 1) : '0.0'}
               </text>
 
               {/* Year label */}

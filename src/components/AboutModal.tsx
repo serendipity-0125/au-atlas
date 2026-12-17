@@ -1,3 +1,4 @@
+import { GOLD_MINES } from '../data/goldMines';
 interface AboutModalProps {
   open: boolean;
   onClose: () => void;
@@ -58,7 +59,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
                 01 / AU·ATLAS 黄金板块
               </div>
               <ul className="mt-2 space-y-1 text-[11.5px] text-[var(--ink-secondary)]">
-                <li>106 座全球与中资主力金矿 + 9 大成矿省图层</li>
+                <li>{GOLD_MINES.length} 条金矿与矿权记录 + 9 大成矿省图层</li>
                 <li>39 家中外金企库 + SOTP 隐含金价四象限矩阵</li>
                 <li>20 家 A/H 金企季报前瞻、克金净利与吨金市值选股器</li>
                 <li>22 项边际供给冲击瀑布图 + 6 幅产业链全解图</li>
@@ -78,7 +79,7 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
           </div>
 
           <div className="py-3.5 text-[10.5px] text-[var(--ink-muted)]">
-            数据口径说明：所有矿山坐标、年产量（100% 及权益口径）、证实储量（P&amp;P Reserves）、C1/AISC 及在建管线均整理自上市公司年报与 NI 43-101 / JORC / GB 技术报告；市值与商品基准报价由每日自动化数据管线同步更新，仅供学术与投研方法论交流，不构成任何投资建议。
+            金矿图层覆盖在产、建设、勘探及历史矿区，部分坐标为矿区附近示意点。单矿数据缺失以 — 表示，产量加权成本仅覆盖同时具备产量和成本的样本。市值与商品基准报价由每日自动化数据管线同步更新，仅供学术与投研方法论交流，不构成任何投资建议。
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-[11px]">

@@ -1,3 +1,4 @@
+import { isPositive, weightedMineAisc } from '../data/goldMines';
 import type { CopperMine, CopperThematicLayer } from '../types/copper';
 import type {
   GoldMine,
@@ -68,16 +69,10 @@ export function TopBar({
   onToggleProjection,
   onOpenAbout,
 }: TopBarProps) {
-  const totalTonnes = filteredMines.reduce((acc, m) => acc + m.outputTonnes, 0);
-  const weightedAisc =
-    totalTonnes > 0
-      ? Math.round(
-          filteredMines.reduce(
-            (acc, m) => acc + m.aiscUsdPerOz * m.outputTonnes,
-            0
-          ) / totalTonnes
-        )
-      : 0;
+  const totalTonnes = filteredMines.reduce(
+    (acc, m) => isPositive(m.outputTonnes) ? acc + m.outputTonnes : acc, 0
+  );
+  const weightedAisc = weightedMineAisc(filteredMines, 'full');
 
   const activeCuMines = copperMines.filter(
     (m) => m.status !== '违宪停产封存' && m.outputKt > 0
@@ -205,19 +200,21 @@ export function TopBar({
 
         {/* Thematic Layer Switcher + Metallogenic Belt Overlay (Gold Map View) */}
         {activeCommodity === 'Au' && activePage === 'map' && (
-          <div className="hidden items-center gap-1 border-l border-[var(--border-hairline)] pl-2.5 text-[10.5px] xl:flex">
+          <div className="flex shrink-0 items-center gap-1 border-l border-[var(--border-hairline)] pl-2.5 text-[10.5px] whitespace-nowrap">
             {(
               [
                 { key: 'aisc', label: 'AISC' },
                 { key: 'risk', label: '法域' },
                 { key: 'segment', label: '板块' },
                 { key: 'disruption', label: '冲击' },
+                { key: 'status', label: '状态' },
               ] as const
             ).map((item) => {
               const active = thematicLayer === item.key;
               return (
                 <button
                   key={item.key}
+                  aria-pressed={active}
                   type="button"
                   onClick={() => onThematicLayerChange(item.key)}
                   className={`px-1.5 py-0.5 transition ${
@@ -306,7 +303,9 @@ export function TopBar({
           {activeCommodity === 'Au' && activePage === 'map' && (
             <span className="px-2.5">
               {filteredMines.length}/{totalMinesCount}矿 · 均AISC{' '}
-              <strong>${weightedAisc}</strong>
+              <strong title={`已披露产量合计 ${totalTonnes > 0 ? totalTonnes.toFixed(1) + 't' : '—'}，均值仅含产量及成本均有效的矿山`}>
+                {weightedAisc === null ? '—' : `$${weightedAisc}`}
+              </strong>
             </span>
           )}
           {activeCommodity === 'Cu' && activePage === 'map' && (

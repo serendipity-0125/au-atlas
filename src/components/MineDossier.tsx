@@ -4,6 +4,9 @@ import {
   getCostTier,
   getCostTierColor,
   getMethodLabel,
+  getMineStatusColor,
+  isFlagshipMine,
+  isPositive,
 } from '../data/goldMines';
 import { getEnrichedMineSpecs } from '../utils/mineEnrichment';
 import { CostCurveChart } from './CostCurveChart';
@@ -44,8 +47,9 @@ export function MineDossier({
   const [activeTab, setActiveTab] = useState<DossierTab>('fundamentals');
 
   const tierColor = getCostTierColor(getCostTier(mine.aiscUsdPerOz));
-  const attributableTonnes = (mine.outputTonnes * mine.equityPct) / 100;
-  const reservesMoz = mine.reservesTonnes * 0.0321507;
+  const attributableTonnes = mine.outputTonnes !== null && mine.equityPct !== null
+    ? mine.outputTonnes * mine.equityPct / 100 : null;
+  const reported = mine.marketSegment === 'CN_LISTED';
   const enriched = getEnrichedMineSpecs(mine);
 
   return (
@@ -84,12 +88,18 @@ export function MineDossier({
           <div className="mt-0.5 text-[11px] text-[var(--ink-secondary)]">
             {mine.nameEn} · {mine.countryCn}
           </div>
+          <div className="mt-1 text-[11px] text-[var(--ink-secondary)]">
+            <strong style={{ color: getMineStatusColor(mine.status) }}>{mine.status}</strong>
+            {' · '}{isFlagshipMine(mine) ? '主力矿山' : '卫星/非主力矿区'}
+            {mine.groupOnly && <strong className="ml-2 text-[var(--iron-rust)]">集团/托管</strong>}
+            {mine.licenseNote && <p className="mt-1 leading-relaxed">{mine.licenseNote}</p>}
+          </div>
         </div>
 
         {/* Inline Coordinates & Satellite Pit Inspection Trigger */}
         <div className="mt-3 flex items-center justify-between border-t border-[var(--border-hairline)] pt-2.5 text-[11px]">
           <span className="font-mono-num text-[10px] text-[var(--ink-muted)]">
-            {Math.abs(mine.coordinates[1]).toFixed(3)}°
+            {reported && '矿区示意 · '}{Math.abs(mine.coordinates[1]).toFixed(3)}°
             {mine.coordinates[1] >= 0 ? 'N' : 'S'},{' '}
             {Math.abs(mine.coordinates[0]).toFixed(3)}°
             {mine.coordinates[0] >= 0 ? 'E' : 'W'}
@@ -140,20 +150,21 @@ export function MineDossier({
             <section className="grid grid-cols-[1.15fr_1fr] divide-x divide-[var(--border-hairline)] py-4">
               <div className="pr-4">
                 <div className="text-[10px] tracking-wide text-[var(--ink-muted)]">
-                  年产金量 (100% 口径 · 2024E)
+                  年产金量 (100% 口径 · {reported ? 'FY2024' : '2024E'})
                 </div>
                 <div className="mt-1 flex items-baseline gap-1.5">
                   <span className="font-mono-num text-[24px] leading-none font-bold text-[var(--ink-primary)]">
-                    {mine.outputTonnes.toFixed(1)}
+                    {mine.outputTonnes?.toLocaleString(undefined, { maximumFractionDigits: 3 }) ?? '—'}
                   </span>
-                  <span className="text-xs text-[var(--ink-secondary)]">吨</span>
+                  {mine.outputTonnes !== null && <span className="text-xs text-[var(--ink-secondary)]">吨</span>}
                 </div>
                 <div className="mt-1.5 font-mono-num text-[10.5px] text-[var(--ink-secondary)]">
-                  权益 {mine.equityPct}% ≈{' '}
-                  <strong className="text-[var(--mineral-gold)]">
-                    {attributableTonnes.toFixed(1)}t
-                  </strong>{' '}
-                  ({mine.outputKoz.toLocaleString()} koz)
+                  {mine.outputTonnes === null
+                    ? `暂无在产产量披露（${mine.status}）`
+                    : <>
+                        {attributableTonnes !== null && `权益 ${mine.equityPct}% ≈ ${attributableTonnes.toFixed(2)}t`}
+                        {mine.outputKoz !== null && <div>全口径 {mine.outputKoz.toLocaleString()} koz</div>}
+                      </>}
                 </div>
               </div>
 
@@ -163,19 +174,18 @@ export function MineDossier({
                 </div>
                 <div className="mt-1 flex items-baseline gap-1">
                   <span
-                    className="font-mono-num text-[24px] leading-none font-bold"
+                    className="font-mono-num text-[20px] leading-none font-bold"
                     style={{ color: tierColor }}
                   >
-                    ${mine.aiscUsdPerOz.toLocaleString()}
+                    {isPositive(mine.aiscUsdPerOz) ? `$${mine.aiscUsdPerOz.toLocaleString()}` : '—'}
                   </span>
-                  <span className="text-[11px] text-[var(--ink-muted)]">/oz</span>
+                  <span className="text-[11px] text-[var(--ink-muted)]">{isPositive(mine.aiscUsdPerOz) ? '/oz' : '未披露'}</span>
                 </div>
                 <div className="mt-1.5 text-[10.5px] text-[var(--ink-secondary)]">
                   品位{' '}
                   <span className="font-mono-num font-semibold text-[var(--ink-primary)]">
-                    {mine.gradeGt.toFixed(2)} g/t
-                  </span>{' '}
-                  · {mine.status}
+                    {mine.gradeGt !== null ? `${mine.gradeGt.toFixed(2)} g/t` : '未披露'}
+                  </span>
                 </div>
               </div>
             </section>
@@ -201,19 +211,20 @@ export function MineDossier({
                   <tr>
                     <td className="py-1.5 text-[var(--ink-muted)]">证实储量 (P&amp;P)</td>
                     <td className="py-1.5 text-right font-mono-num font-semibold text-[var(--ink-primary)]">
-                      {mine.reservesTonnes.toLocaleString()} t{' '}
-                      <span className="font-normal text-[var(--ink-muted)]">
-                        ({reservesMoz.toFixed(1)} Moz)
-                      </span>
+                      {mine.reservesTonnes === null ? '未披露 / 暂无证实储量' :
+                        `${mine.reservesTonnes.toLocaleString()} t (${(mine.reservesTonnes * 0.0321507).toFixed(1)} Moz)`}
                     </td>
                   </tr>
                   <tr>
                     <td className="py-1.5 text-[var(--ink-muted)]">总资源量 (M+I+I)</td>
                     <td className="py-1.5 text-right font-mono-num text-[var(--ink-secondary)]">
-                      ~{enriched.estimatedResourcesTonnes.toLocaleString()} t{' '}
-                      <span className="text-[10px] text-[var(--ink-muted)]">
-                        (储量转化率 {enriched.reserveToResourcePct}%)
-                      </span>
+                      {enriched.estimatedResourcesTonnes === null ? '未披露' :
+                        `${mine.resourcesTonnes == null ? '估算约 ' : ''}${enriched.estimatedResourcesTonnes.toLocaleString()} t`}
+                      {enriched.reserveToResourcePct !== null && (
+                        <span className="text-[10px] text-[var(--ink-muted)]">
+                          {' '}(储量转化率 {enriched.reserveToResourcePct}%)
+                        </span>
+                      )}
                     </td>
                   </tr>
                   <tr>
@@ -238,7 +249,7 @@ export function MineDossier({
                     <td className="py-1.5 text-[var(--ink-muted)]">开采方式 / 寿命</td>
                     <td className="py-1.5 text-right text-[var(--ink-primary)]">
                       {getMethodLabel(mine.method)} ·{' '}
-                      <span className="font-mono-num">LOM {mine.estimatedLomYears}年</span>
+                      <span className="font-mono-num">LOM {mine.estimatedLomYears === null ? '—' : `${mine.estimatedLomYears}年`}</span>
                     </td>
                   </tr>
                   <tr>
@@ -246,7 +257,7 @@ export function MineDossier({
                     <td className="py-1.5 text-right text-[var(--ink-primary)]">
                       <span className="font-mono-num font-medium">{mine.jurisdictionRisk}</span>
                       {' · '}
-                      {mine.byProducts.length > 0 ? mine.byProducts.join('/') : '纯金为主'}
+                      {mine.byProducts.length > 0 ? mine.byProducts.join('/') : '—'}
                     </td>
                   </tr>
                 </tbody>
@@ -260,21 +271,19 @@ export function MineDossier({
 
             {/* Thin-Bar Historical Production Chart */}
             <section className="py-4">
-              <ProductionChart history={mine.history} />
+              <ProductionChart history={mine.history} status={mine.status} reported={reported} />
             </section>
 
-            {/* Editorial Asset Thesis */}
-            <section className="py-4">
+            {mine.thesis && <section className="py-4">
               <h3 className="text-[11px] font-semibold tracking-wide text-[var(--ink-primary)]">
                 研究摘要
               </h3>
               <p className="mt-1.5 text-[11.5px] leading-relaxed text-[var(--ink-secondary)]">
                 {mine.thesis}
               </p>
-            </section>
+            </section>}
 
-            {/* Chronological Events */}
-            <section className="py-4">
+            {mine.events.length > 0 && <section className="py-4">
               <h3 className="mb-2.5 text-[11px] font-semibold tracking-wide text-[var(--ink-primary)]">
                 关键事件与供给扰动记录
               </h3>
@@ -304,11 +313,12 @@ export function MineDossier({
                   );
                 })}
               </div>
-            </section>
+            </section>}
 
             {/* Institutional Data Provenance Footnote */}
             <footer className="py-3.5 text-[10px] leading-relaxed text-[var(--ink-muted)]">
-              文献溯源：{enriched.filingSource}。历史产量 2020–2023 为报告实际值 (A)，2024E 为年化或指引估算值 (E)；证实储量 (P&amp;P) 包含于总资源量 (M+I+I) 之内。
+              {enriched.filingSource}。{reported ? '矿区坐标仅供区域定位，单矿缺项未用公司总数补齐。' : '2024E 为年化或指引估算。'}
+              标注估算的资源量按储量和公司资源储量比推算。
             </footer>
           </div>
         )}

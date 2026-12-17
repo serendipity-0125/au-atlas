@@ -1,3 +1,4 @@
+import { isPositive } from '../data/goldMines';
 import { useState } from 'react';
 import type { GoldMine } from '../types/mine';
 
@@ -14,14 +15,23 @@ const SCENARIO_PRICES = [2200, 2500, 2800, 3100, 3400];
 export function SensitivityModule({ mine }: SensitivityModuleProps) {
   const [spotGoldUsd, setSpotGoldUsd] = useState<number>(2750);
 
-  const unitMarginUsd = spotGoldUsd - mine.aiscUsdPerOz;
+  const { aiscUsdPerOz, outputKoz, equityPct } = mine;
+  if (!isPositive(aiscUsdPerOz) || !isPositive(outputKoz) || equityPct === null) {
+    return (
+      <p className="py-4 text-[11px] leading-relaxed text-[var(--ink-muted)]">
+        {mine.status} · 缺少有效的单矿年产量、AISC 或权益比例，无法测算稳态现金毛利对金价的敏感性。
+      </p>
+    );
+  }
+
+  const unitMarginUsd = spotGoldUsd - aiscUsdPerOz;
   const marginPct = spotGoldUsd > 0 ? (unitMarginUsd / spotGoldUsd) * 100 : 0;
-  const fullMarginUsdM = (unitMarginUsd * mine.outputKoz) / 1000;
-  const equityMarginUsdM = (fullMarginUsdM * mine.equityPct) / 100;
+  const fullMarginUsdM = (unitMarginUsd * outputKoz) / 1000;
+  const equityMarginUsdM = (fullMarginUsdM * equityPct) / 100;
 
   // Sensitivity per +$100/oz spot move
-  const delta100FullM = (100 * mine.outputKoz) / 1000;
-  const delta100EquityM = (delta100FullM * mine.equityPct) / 100;
+  const delta100FullM = (100 * outputKoz) / 1000;
+  const delta100EquityM = (delta100FullM * equityPct) / 100;
 
   return (
     <div className="divide-y divide-[var(--border-hairline)]">
@@ -72,7 +82,7 @@ export function SensitivityModule({ mine }: SensitivityModuleProps) {
 
           <div>
             <div className="text-[10px] text-[var(--ink-muted)]">
-              权益年现金利润 ({mine.equityPct}%)
+              权益年现金利润 ({equityPct}%)
             </div>
             <div className="mt-0.5 font-mono-num text-base font-bold text-[var(--ink-primary)]">
               ${equityMarginUsdM.toFixed(1)}M
@@ -101,7 +111,7 @@ export function SensitivityModule({ mine }: SensitivityModuleProps) {
             多情景盈利敏感性矩阵
           </h3>
           <span className="font-mono-num text-[10px] text-[var(--ink-muted)]">
-            基准 AISC ${mine.aiscUsdPerOz}
+            基准 AISC ${aiscUsdPerOz}
           </span>
         </div>
 
@@ -116,9 +126,9 @@ export function SensitivityModule({ mine }: SensitivityModuleProps) {
           </thead>
           <tbody className="divide-y divide-[var(--border-hairline)]">
             {SCENARIO_PRICES.map((price) => {
-              const unit = price - mine.aiscUsdPerOz;
-              const full = (unit * mine.outputKoz) / 1000;
-              const eq = (full * mine.equityPct) / 100;
+              const unit = price - aiscUsdPerOz;
+              const full = (unit * outputKoz) / 1000;
+              const eq = (full * equityPct) / 100;
               const isClosest = Math.abs(price - spotGoldUsd) <= 150;
 
               return (
@@ -153,7 +163,7 @@ export function SensitivityModule({ mine }: SensitivityModuleProps) {
       <section className="py-3.5 text-[10px] leading-relaxed text-[var(--ink-muted)]">
         <div className="font-semibold text-[var(--ink-secondary)]">测算口径说明</div>
         <p className="mt-1">
-          矿山级税前现金利润 = (假设现货金价 − 矿山 AISC) × 年产金千盎司 ÷ 1000。权益口径按当前上市主体持股比例（{mine.equityPct}%）折算，未扣除企业所得税、总部管理费及非经常性套保损益。点击矩阵任意情景行可快速切换假设金价。
+          矿山级税前现金利润 = (假设现货金价 − 矿山 AISC) × 年产金千盎司 ÷ 1000。权益口径按当前上市主体持股比例（{equityPct}%）折算，未扣除企业所得税、总部管理费及非经常性套保损益。点击矩阵任意情景行可快速切换假设金价。
         </p>
       </section>
     </div>

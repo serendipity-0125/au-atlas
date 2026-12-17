@@ -4,7 +4,7 @@ import type {
   MarketCategory,
 } from '../types/company';
 import type { GoldMine } from '../types/mine';
-import { GOLD_MINES } from './goldMines';
+import { GOLD_MINES, isPositive, weightedMineAisc } from './goldMines';
 import { CHINA_COMPANY_PROFILES } from './companiesChina';
 import { GLOBAL_COMPANY_PROFILES } from './companiesGlobal';
 
@@ -23,8 +23,8 @@ export interface CompanyWithMineAggregates {
   tracked100OutputTonnes: number;
   trackedEquityOutputTonnes: number;
   trackedEquityReservesTonnes: number;
-  trackedWeightedAisc: number;
-  /** Ratio of tracked flagship mine equity output to corporate annual report mined gold output */
+  trackedWeightedAisc: number | null;
+  /** Ratio of tracked mine equity output to corporate annual report mined gold output */
   coverageRatioPct: number;
 }
 
@@ -32,36 +32,28 @@ export function buildCompanyAggregates(): CompanyWithMineAggregates[] {
   return COMPANY_PROFILES.map((profile) => {
     const trackedMines = GOLD_MINES.filter(
       (m) => m.companyGroup === profile.companyGroup
-    ).sort((a, b) => b.outputTonnes - a.outputTonnes);
+    ).sort((a, b) =>
+      (b.outputTonnes ?? -1) - (a.outputTonnes ?? -1) ||
+      (b.reservesTonnes ?? -1) - (a.reservesTonnes ?? -1)
+    );
 
-    const tracked100OutputTonnes = trackedMines.reduce(
-      (acc, m) => acc + m.outputTonnes,
-      0
-    );
-    const trackedEquityOutputTonnes = trackedMines.reduce(
-      (acc, m) => acc + (m.outputTonnes * m.equityPct) / 100,
-      0
-    );
-    const trackedEquityReservesTonnes = trackedMines.reduce(
-      (acc, m) => acc + (m.reservesTonnes * m.equityPct) / 100,
-      0
-    );
-    const trackedWeightedAisc =
-      trackedEquityOutputTonnes > 0
-        ? Math.round(
-            trackedMines.reduce(
-              (acc, m) =>
-                acc + m.aiscUsdPerOz * ((m.outputTonnes * m.equityPct) / 100),
-              0
-            ) / trackedEquityOutputTonnes
-          )
-        : profile.annualReportGold.corpAiscUsdOz;
-
+    let tracked100OutputTonnes = 0;
+    let trackedEquityOutputTonnes = 0;
+    let trackedEquityReservesTonnes = 0;
+    for (const mine of trackedMines) {
+      if (mine.groupOnly) continue;
+      const stake = (mine.equityPct ?? 0) / 100;
+      if (isPositive(mine.outputTonnes)) {
+        tracked100OutputTonnes += mine.outputTonnes;
+        trackedEquityOutputTonnes += mine.outputTonnes * stake;
+      }
+      if (isPositive(mine.reservesTonnes)) {
+        trackedEquityReservesTonnes += mine.reservesTonnes * stake;
+      }
+    }
+    const trackedWeightedAisc = weightedMineAisc(trackedMines, 'equity');
     const corpOut = profile.annualReportGold.corpMinedGoldTonnes;
-    // Note: in-construction mines (e.g., Haiyu / Shaling / Namdini) have target run-rate in outputTonnes,
-    // so cap display coverage cleanly at 100% when ramp-up run-rate exceeds historical FY24 actuals.
-    const rawCoverage = corpOut > 0 ? (trackedEquityOutputTonnes / corpOut) * 100 : 100;
-    const coverageRatioPct = Math.min(100, Math.round(rawCoverage));
+    const coverageRatioPct = corpOut > 0 ? Math.round(100 * trackedEquityOutputTonnes / corpOut) : 0;
 
     return {
       profile,

@@ -4,6 +4,8 @@ import type {
   JurisdictionRisk,
   MarketSegment,
   MiningMethod,
+  MineStatus,
+  MineStatusFilter,
   Region,
 } from '../types/mine';
 import { CHINA_LISTED_MINES } from './minesChina';
@@ -24,7 +26,62 @@ export const COMPANY_GROUPS: string[] = Array.from(
   ])
 );
 
-export function getCostTier(aisc: number): CostTier {
+export function isFlagshipMine(mine: GoldMine): boolean {
+  return mine.isFlagship ?? ((mine.outputTonnes ?? 0) >= 1.5 || mine.status === '建设爬坡');
+}
+
+export function matchesMineStatusFilter(status: MineStatus, filter: MineStatusFilter): boolean {
+  switch (filter) {
+    case 'ALL': return true;
+    case 'GROUP_OPERATING': return ['在产', '扩建中', '复产爬坡'].includes(status);
+    case 'GROUP_DEVELOPMENT': return ['建设爬坡', '规划/可研'].includes(status);
+    case 'GROUP_EXPLORATION': return status === '勘探/探矿权';
+    case 'GROUP_INACTIVE': return status === '停产/维护' || status === '已闭矿/过期';
+    default: return status === filter;
+  }
+}
+
+const STATUS_COLORS: Record<MineStatus, string> = {
+  '在产': '#2F6655',
+  '扩建中': '#2F6655',
+  '复产爬坡': '#9A742B',
+  '建设爬坡': '#9A742B',
+  '规划/可研': '#9A742B',
+  '勘探/探矿权': '#4A6572',
+  '停产/维护': '#8F3A2F',
+  '已闭矿/过期': '#7C786E',
+};
+
+export const MINE_STATUSES = Object.keys(STATUS_COLORS) as MineStatus[];
+
+export function getMineStatusColor(status: MineStatus): string {
+  return STATUS_COLORS[status];
+}
+
+export function isPositive(value: number | null): value is number {
+  return value !== null && Number.isFinite(value) && value > 0;
+}
+
+export type CostSample = GoldMine & { outputTonnes: number; aiscUsdPerOz: number };
+
+export function hasCostSample(mine: GoldMine): mine is CostSample {
+  return !mine.groupOnly && isPositive(mine.outputTonnes) && isPositive(mine.aiscUsdPerOz);
+}
+
+export function weightedMineAisc(mines: GoldMine[], basis: 'full' | 'equity'): number | null {
+  let weightedCost = 0;
+  let weight = 0;
+  for (const mine of mines) {
+    if (!hasCostSample(mine)) continue;
+    const tonnes = mine.outputTonnes * (basis === 'full' ? 1 : (mine.equityPct ?? 0) / 100);
+    weightedCost += tonnes * mine.aiscUsdPerOz;
+    weight += tonnes;
+  }
+  return weight > 0 ? Math.round(weightedCost / weight) : null;
+}
+
+export function getCostTier(aisc: number | null): CostTier {
+  if (!isPositive(aisc)) return 'unknown';
   if (aisc < 1000) return 'low';
   if (aisc <= 1300) return 'mid';
   return 'high';
@@ -32,6 +89,8 @@ export function getCostTier(aisc: number): CostTier {
 
 export function getCostTierColor(tier: CostTier): string {
   switch (tier) {
+    case 'unknown':
+      return '#9E998E';
     case 'low':
       return '#2F6655'; // oxidized copper green
     case 'mid':
@@ -65,6 +124,8 @@ export function getSegmentColor(segment: MarketSegment): string {
 
 export function getCostTierLabel(tier: CostTier): string {
   switch (tier) {
+    case 'unknown':
+      return 'AISC 未披露/暂无';
     case 'low':
       return 'Q1 低成本 (<$1,000)';
     case 'mid':
@@ -91,6 +152,7 @@ export function getMethodLabel(method: MiningMethod): string {
     'Open Pit': '露天开采',
     Underground: '地下开采',
     Combined: '露地联合',
+    Undisclosed: '未披露',
   };
   return map[method];
 }

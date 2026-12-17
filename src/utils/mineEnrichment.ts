@@ -5,8 +5,8 @@ import { METALLOGENIC_BELTS } from '../data/metallogenicBelts';
 
 export interface EnrichedMineSpecs {
   /** Total gold resources (M+I+I, tonnes) strictly distinguished from P&P reserves */
-  estimatedResourcesTonnes: number;
-  reserveToResourcePct: number;
+  estimatedResourcesTonnes: number | null;
+  reserveToResourcePct: number | null;
   standard: ReserveStandard;
   processRoute: string;
   beltNameCn: string;
@@ -32,6 +32,7 @@ function pointInBox(
 }
 
 function inferProcessRoute(mine: GoldMine): string {
+  if (mine.method === 'Undisclosed' || mine.depositType === '未披露') return '未披露';
   const d = mine.depositType;
   const thesis = mine.thesis;
   if (thesis.includes('BIOX') || d.includes('生物氧化')) {
@@ -40,11 +41,11 @@ function inferProcessRoute(mine: GoldMine): string {
   if (
     thesis.includes('高压釜') ||
     thesis.includes('加压') ||
-    (d.includes('卡林型') && mine.gradeGt >= 2.5)
+    (d.includes('卡林型') && mine.gradeGt !== null && mine.gradeGt >= 2.5)
   ) {
     return '高压釜预氧化 (POX) / 焙烧 + 炭浸法 (CIL)';
   }
-  if (thesis.includes('堆浸') || d.includes('堆浸') || mine.gradeGt <= 0.65) {
+  if (thesis.includes('堆浸') || d.includes('堆浸') || (mine.gradeGt !== null && mine.gradeGt <= 0.65)) {
     return '破碎团聚堆浸 (Heap Leach) + 活性炭吸附';
   }
   if (d.includes('斑岩') || mine.byProducts.some((b) => b.includes('铜'))) {
@@ -71,11 +72,14 @@ export function getEnrichedMineSpecs(mine: GoldMine): EnrichedMineSpecs {
       : 1.85;
 
   const clampedRatio = Math.min(2.6, Math.max(1.45, parentResRatio));
-  const estimatedResourcesTonnes = Math.round(mine.reservesTonnes * clampedRatio);
+  const estimatedResourcesTonnes = mine.resourcesTonnes ??
+    (mine.reservesTonnes !== null && mine.reservesTonnes > 0
+      ? Number((mine.reservesTonnes * clampedRatio).toFixed(3))
+      : null);
   const reserveToResourcePct =
-    estimatedResourcesTonnes > 0
+    estimatedResourcesTonnes !== null && estimatedResourcesTonnes > 0 && mine.reservesTonnes !== null
       ? Math.round((mine.reservesTonnes / estimatedResourcesTonnes) * 100)
-      : 0;
+      : null;
 
   const standard: ReserveStandard =
     parentProfile?.annualReportGold.standard ??

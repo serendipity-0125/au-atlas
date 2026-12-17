@@ -5,6 +5,8 @@ import {
   getCostTier,
   getCostTierColor,
   getRiskColor,
+  getMineStatusColor,
+  isFlagshipMine,
   getSegmentColor,
 } from '../data/goldMines';
 import { buildBeltsGeoJSON } from '../data/metallogenicBelts';
@@ -161,6 +163,7 @@ function buildStyle(mode: MapMode): StyleSpecification {
 }
 
 function getMineLayerColor(mine: GoldMine, layer: ThematicLayer): string {
+  if (layer === 'status') return getMineStatusColor(mine.status);
   if (layer === 'risk') return getRiskColor(mine.jurisdictionRisk);
   if (layer === 'segment') return getSegmentColor(mine.marketSegment);
   if (layer === 'disruption') {
@@ -189,11 +192,14 @@ function buildMinesGeoJSON(
         id: mine.id,
         nameCn: mine.nameCn,
         countryCn: mine.countryCn,
-        companyGroup: mine.companyGroup,
+        companyGroup: mine.groupOnly ? `${mine.companyGroup}（集团/托管）` : mine.companyGroup,
         ticker: mine.ticker,
-        outputTonnes: mine.outputTonnes,
-        reservesTonnes: mine.reservesTonnes,
-        aiscUsdPerOz: mine.aiscUsdPerOz,
+        outputTonnes: mine.outputTonnes ?? 0,
+        hasOutput: mine.outputTonnes !== null && mine.outputTonnes > 0 ? 1 : 0,
+        reservesTonnes: mine.reservesTonnes ?? -1,
+        aiscUsdPerOz: mine.aiscUsdPerOz ?? -1,
+        status: mine.status,
+        isFlagship: isFlagshipMine(mine) ? 1 : 0,
         jurisdictionRisk: mine.jurisdictionRisk,
         color: getMineLayerColor(mine, thematicLayer),
         selected: mine.id === selectedId ? 1 : 0,
@@ -289,25 +295,18 @@ export function MineMap({
       data: geojson,
     });
 
+    const radius: maplibregl.ExpressionSpecification = [
+      'interpolate', ['linear'], ['get', 'outputTonnes'],
+      0, 3.4, 1, 4.4, 10, 7.2, 30, 11.5, 85, 16.5,
+    ];
+
     map.addLayer({
       id: 'mines-selected-ring',
       type: 'circle',
       source: 'mines',
       filter: ['==', ['get', 'selected'], 1],
       paint: {
-        'circle-radius': [
-          'interpolate',
-          ['linear'],
-          ['get', 'outputTonnes'],
-          1,
-          9,
-          10,
-          13,
-          30,
-          18,
-          85,
-          23,
-        ],
+        'circle-radius': ['+', radius, 4],
         'circle-color': 'rgba(0,0,0,0)',
         'circle-stroke-color': '#1A1A18',
         'circle-stroke-width': 1.8,
@@ -319,21 +318,9 @@ export function MineMap({
       type: 'circle',
       source: 'mines',
       paint: {
-        'circle-radius': [
-          'interpolate',
-          ['linear'],
-          ['get', 'outputTonnes'],
-          1,
-          4.2,
-          10,
-          7.2,
-          30,
-          11.5,
-          85,
-          16.5,
-        ],
+        'circle-radius': radius,
         'circle-color': ['get', 'color'],
-        'circle-opacity': 0.88,
+        'circle-opacity': ['case', ['==', ['get', 'hasOutput'], 1], 0.9, 0.62],
         'circle-stroke-color': '#FBF9F4',
         'circle-stroke-width': ['case', ['==', ['get', 'selected'], 1], 2.2, 1.3],
       },
@@ -431,11 +418,11 @@ export function MineMap({
               <span style="font-weight:700;font-size:12.5px;color:#1A1A18;">${props.nameCn}</span>
               <span style="font-size:10.5px;color:#7C786E;">${props.countryCn}</span>
             </div>
-            <div style="font-size:10.5px;color:#4D4B45;margin:2px 0 6px;">${props.companyGroup} · <span style="font-family:'JetBrains Mono',monospace;font-size:9.5px;">${props.ticker}</span></div>
+            <div style="font-size:10.5px;color:#4D4B45;margin:2px 0 6px;">${props.companyGroup} · ${props.status} · ${props.isFlagship === 1 ? '主力' : '非主力'}<br/><span style="font-family:'JetBrains Mono',monospace;font-size:9.5px;">${props.ticker}</span></div>
             <div style="display:flex;justify-content:space-between;gap:10px;font-family:'JetBrains Mono',monospace;font-size:10.5px;font-weight:600;border-top:1px solid #DED7C9;padding-top:5px;">
-              <span style="color:#1A1A18;">${Number(props.outputTonnes).toFixed(1)}t/y</span>
-              <span style="color:#4D4B45;">储量 ${props.reservesTonnes}t</span>
-              <span style="color:${props.color};">$${props.aiscUsdPerOz}</span>
+              <span style="color:#1A1A18;">年产 ${props.outputTonnes > 0 ? Number(props.outputTonnes).toFixed(props.outputTonnes < 0.1 ? 2 : 1) + 't' : '—'}</span>
+              <span style="color:#4D4B45;">储量 ${props.reservesTonnes >= 0 ? props.reservesTonnes + 't' : '—'}</span>
+              <span style="color:${props.color};">AISC ${props.aiscUsdPerOz > 0 ? '$' + props.aiscUsdPerOz : '未披露'}</span>
             </div>
           </div>`
         )
@@ -469,7 +456,10 @@ export function MineMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !map.isStyleLoaded()) return;
+    if (!map) return;
+    // A pending tile or a previous setData can temporarily make isStyleLoaded false.
+    // style.load attaches the latest refs if the source does not yet exist.
+    popupRef.current?.remove();
     const source = map.getSource('mines') as GeoJSONSource | undefined;
     if (source) {
       source.setData(buildMinesGeoJSON(mines, selectedMine?.id ?? null, thematicLayer));

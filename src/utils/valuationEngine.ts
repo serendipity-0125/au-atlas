@@ -2,7 +2,7 @@ import type { CompanyProfile } from '../types/company';
 import type { EquityQuoteSnapshot, MarketSnapshot } from '../types/market';
 import type { GoldMine } from '../types/mine';
 import { COMPANY_PROFILES } from '../data/companyProfiles';
-import { GOLD_MINES } from '../data/goldMines';
+import { GOLD_MINES, hasCostSample, isPositive, type CostSample } from '../data/goldMines';
 
 export const OZ_PER_TONNE = 32.1507466; // thousand oz (koz) per metric tonne
 
@@ -30,7 +30,7 @@ export interface CompanyValuationRow {
   corpReservesKoz: number;
   reserveLifeYears: number;
   appliedWaccPct: number;
-  tier3SharePct: number;
+  tier3SharePct: number | null;
   corpAiscUsdOz: number;
   evPerReserveOz: number;
   evPerOutputOz: number;
@@ -61,8 +61,14 @@ export function computeCompanyValuationRows(
     const isListed =
       profile.marketCategory !== 'STATE_UNLISTED' && quote !== null && quote.marketCapUsdM > 0;
 
-    // Jurisdiction mix across tracked mines
-    const mines = GOLD_MINES.filter((m) => m.companyGroup === profile.companyGroup);
+    // Jurisdiction mix across tracked producing mines (does not require mine-level AISC)
+    const mines = GOLD_MINES.filter(
+      (m): m is GoldMine & { outputTonnes: number; equityPct: number } =>
+        m.companyGroup === profile.companyGroup &&
+        !m.groupOnly &&
+        isPositive(m.outputTonnes) &&
+        isPositive(m.equityPct)
+    );
     const totalEqOut = mines.reduce(
       (acc, m) => acc + (m.outputTonnes * m.equityPct) / 100,
       0
@@ -78,11 +84,9 @@ export function computeCompanyValuationRows(
         else if (m.jurisdictionRisk === 'Tier-2') t2 += w;
         else t3 += w;
       }
-    } else {
-      t2 = 1;
     }
 
-    const appliedWaccPct = params.useJurisdictionTieredWacc
+    const appliedWaccPct = params.useJurisdictionTieredWacc && totalEqOut > 0
       ? Number((t1 * 8.0 + t2 * 10.0 + t3 * 13.0).toFixed(2))
       : params.uniformWaccPct;
 
@@ -141,7 +145,7 @@ export function computeCompanyValuationRows(
       corpReservesKoz,
       reserveLifeYears,
       appliedWaccPct,
-      tier3SharePct: Math.round(t3 * 100),
+      tier3SharePct: totalEqOut > 0 ? Math.round(t3 * 100) : null,
       corpAiscUsdOz,
       evPerReserveOz: Math.round(evPerReserveOz),
       evPerOutputOz: Math.round(evPerOutputOz),
@@ -172,7 +176,7 @@ export interface MacroCostShockParams {
 }
 
 export interface DynamicCurvePoint {
-  mine: GoldMine;
+  mine: CostSample;
   baseAisc: number;
   dynamicAisc: number;
   deltaAisc: number;
@@ -208,10 +212,7 @@ export function computeDynamicCostCurve(
   mines: GoldMine[],
   shock: MacroCostShockParams
 ): DynamicCostCurveResult {
-  const valid = mines.filter(
-    (m) => Number.isFinite(m.aiscUsdPerOz) && m.aiscUsdPerOz > 0 && m.outputTonnes > 0
-  );
-
+  const valid = mines.filter(hasCostSample);
   const totalOutputTonnes = valid.reduce((acc, m) => acc + m.outputTonnes, 0);
 
   const points: DynamicCurvePoint[] = valid.map((mine) => {

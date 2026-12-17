@@ -65,6 +65,8 @@ export interface CompanyProfile {
     standard: ReserveStandard;
     /** Total corporate mined gold production (tonnes) */
     corpMinedGoldTonnes: number;
+    /** Caveat when the original corporate baseline cannot be reconciled to mine disclosures. */
+    minedGoldNote?: string;
     /** External concentrate / doré smelting & refining gold output (tonnes, 0 if pure miner) */
     corpSmeltedGoldTonnes: number;
     /** Corporate average gold AISC or equivalent AISC in USD/oz */

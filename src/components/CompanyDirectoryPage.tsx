@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { BusinessModelType } from '../types/company';
-import type { GoldMine } from '../types/mine';
+import { MineFilters } from './MineFilters';
+import { getMineStatusColor, isFlagshipMine, matchesMineStatusFilter } from '../data/goldMines';
+import type { GoldMine, MineStatusFilter } from '../types/mine';
 import {
   buildCompanyAggregates,
   BUSINESS_MODEL_OPTIONS,
@@ -23,6 +25,8 @@ export function CompanyDirectoryPage({
 }: CompanyDirectoryPageProps) {
   const allCompanies = useMemo(() => buildCompanyAggregates(), []);
 
+  const [onlyFlagship, setOnlyFlagship] = useState(false);
+  const [selectedStatus, setSelectedStatus] = useState<MineStatusFilter>('ALL');
   const [marketFilter, setMarketFilter] = useState<MarketFilter>('ALL');
   const [businessFilter, setBusinessFilter] = useState<BusinessModelType | 'ALL'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -125,6 +129,9 @@ export function CompanyDirectoryPage({
     0
   );
 
+  const visibleMines = activeCompany.trackedMines.filter((mine) =>
+    (!onlyFlagship || isFlagshipMine(mine)) && matchesMineStatusFilter(mine.status, selectedStatus)
+  );
   const p = activeCompany.profile;
   const g = p.annualReportGold;
   const mix = p.grossProfitMix;
@@ -417,15 +424,16 @@ export function CompanyDirectoryPage({
           <section className="grid grid-cols-1 divide-y divide-[var(--border-hairline)] py-4 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
             <div className="pb-3 sm:pr-4 sm:pb-0">
               <div className="text-[10px] text-[var(--ink-muted)]">
-                年报矿产金产量 ({g.reportPeriod.split(' ')[0]})
+                {g.minedGoldNote ? '公司库矿产金 · 待核' : '年报矿产金产量'} ({g.reportPeriod.split(' ')[0]})
               </div>
               <div className="mt-1 flex items-baseline gap-1">
                 <span className="font-mono-num text-[22px] leading-none font-bold text-[var(--ink-primary)]">
-                  {g.corpMinedGoldTonnes.toFixed(1)}
+                  {g.corpMinedGoldTonnes.toLocaleString(undefined, { maximumFractionDigits: 3 })}
                 </span>
                 <span className="text-xs text-[var(--ink-secondary)]">吨</span>
               </div>
               <div className="mt-1.5 text-[10.5px] text-[var(--ink-secondary)]">
+                {g.minedGoldNote && <p className="mb-1 text-[var(--iron-rust)]">{g.minedGoldNote}</p>}
                 {g.corpSmeltedGoldTonnes > 0 ? (
                   <span>
                     另含外购冶炼金{' '}
@@ -536,11 +544,17 @@ export function CompanyDirectoryPage({
           <section className="py-4">
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="text-[11.5px] font-bold tracking-wide text-[var(--ink-primary)]">
-                图谱已收录旗下矿山明细（点击任意矿山跳转地图定位）
+                图谱已收录旗下矿山明细（{visibleMines.length}/{activeCompany.trackedMines.length}）
               </h3>
+              <MineFilters
+                onlyFlagship={onlyFlagship}
+                selectedStatus={selectedStatus}
+                onFlagshipChange={setOnlyFlagship}
+                onStatusChange={setSelectedStatus}
+              />
               <span className="font-mono-num text-[10.5px] text-[var(--ink-muted)]">
-                收录矿山合计权益产金 {activeCompany.trackedEquityOutputTonnes.toFixed(1)}t / 年报总矿产金{' '}
-                {g.corpMinedGoldTonnes.toFixed(1)}t
+                已披露权益产金 {activeCompany.trackedEquityOutputTonnes > 0 ? `${activeCompany.trackedEquityOutputTonnes.toFixed(2)}t` : '—'} / 公司库矿产金{g.minedGoldNote && '（待核）'}{' '}
+                {g.corpMinedGoldTonnes.toLocaleString(undefined, { maximumFractionDigits: 3 })}t
               </span>
             </div>
 
@@ -556,8 +570,12 @@ export function CompanyDirectoryPage({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-hairline)]">
-                {activeCompany.trackedMines.map((mine) => {
-                  const eqOut = (mine.outputTonnes * mine.equityPct) / 100;
+                {!visibleMines.length && (
+                  <tr><td colSpan={6} className="py-4 text-center text-[var(--ink-muted)]">无匹配矿山</td></tr>
+                )}
+                {visibleMines.map((mine) => {
+                  const eqOut = mine.outputTonnes === null || mine.equityPct === null
+                    ? null : mine.outputTonnes * mine.equityPct / 100;
                   return (
                     <tr
                       key={mine.id}
@@ -569,23 +587,24 @@ export function CompanyDirectoryPage({
                           {mine.nameCn}
                         </span>
                         <span className="ml-1.5 text-[10px] text-[var(--ink-muted)]">
-                          {mine.countryCn} · {mine.status}
+                          {mine.countryCn}{mine.groupOnly && ' · 集团/托管'} · <span style={{ color: getMineStatusColor(mine.status) }}>{mine.status}</span>
+                          {isFlagshipMine(mine) && ' · 主力'}
                         </span>
                       </td>
                       <td className="py-1.5 text-right font-mono-num text-[var(--ink-secondary)]">
-                        {mine.outputTonnes.toFixed(1)}t
+                        {mine.outputTonnes === null ? '—' : `${mine.outputTonnes.toFixed(2)}t`}
                       </td>
                       <td className="py-1.5 text-right font-mono-num text-[var(--ink-muted)]">
-                        {mine.equityPct}%
+                        {mine.equityPct === null ? '—' : `${mine.equityPct}%`}
                       </td>
                       <td className="py-1.5 text-right font-mono-num font-semibold text-[var(--mineral-gold)]">
-                        {eqOut.toFixed(1)}t
+                        {eqOut === null ? '—' : `${eqOut.toFixed(2)}t`}
                       </td>
                       <td className="py-1.5 text-right font-mono-num text-[var(--ink-secondary)]">
-                        {mine.reservesTonnes}
+                        {mine.reservesTonnes?.toLocaleString() ?? '—'}
                       </td>
                       <td className="py-1.5 text-right font-mono-num font-semibold text-[var(--ink-primary)]">
-                        ${mine.aiscUsdPerOz}
+                        {mine.aiscUsdPerOz === null ? '—' : `$${mine.aiscUsdPerOz}`}
                       </td>
                     </tr>
                   );
@@ -594,7 +613,7 @@ export function CompanyDirectoryPage({
             </table>
 
             <div className="mt-2 text-[10px] text-[var(--ink-muted)]">
-              口径核对注：对于建设/试车爬坡中项目（如海域金矿、纱岭金矿、卡蒂诺等），上表矿山单列产能为达产稳态运行规模（Run-rate），与公司 FY2024 历史实际已产出矿金之间的差额代表在建达产弹性或未单独拆分的卫星中小型矿山。
+              点击矿山可查看地图与矿权说明。汇总不随本表筛选变化。中资项目仅计已核实的单矿产量，未分配公司合计数或达产目标。集团及托管项目仅供查阅，不计权益。权益产量与公司合并口径可能不同，空缺以 — 表示。
             </div>
           </section>
 

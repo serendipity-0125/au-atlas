@@ -316,7 +316,7 @@ export function ValuationToolkitPage({
                     onChange={(e) => setTieredWacc(e.target.checked)}
                     className="accent-[var(--ink-primary)]"
                   />
-                  <span>启用法域风险分层折现率 (Tier-1 8% / T2 10% / T3 13%)</span>
+                  <span>启用法域风险分层折现率 (Tier-1 8% / T2 10% / T3 13%，无有效单矿成本及产量样本时用统一 9%)</span>
                 </label>
 
                 <label className="flex cursor-pointer items-center gap-1.5 text-[var(--ink-primary)]">
@@ -715,7 +715,7 @@ export function ValuationToolkitPage({
                     className="atlas-range mt-2 w-full"
                   />
                   <div className="mt-0.5 text-[10px] text-[var(--ink-muted)]">
-                    影响沃溪、塔铝康桥奇、奥林匹亚达、Peñasquito 等
+                    仅纳入有独立产量和 AISC 的伴生矿山
                   </div>
                 </div>
 
@@ -742,6 +742,9 @@ export function ValuationToolkitPage({
               </div>
 
               {/* Right Dynamic Cumulative Cost Curve Chart & Summary */}
+              {dynamicCurve.baseSorted.length === 0 ? (
+                <p className="py-4 text-xs text-[var(--ink-muted)]">暂无同时披露产量和 AISC 的矿山样本。</p>
+              ) : (
               <div className="space-y-4 border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5">
                 <div className="grid grid-cols-2 divide-x divide-[var(--border-hairline)] border-b border-[var(--border-strong)] pb-3 sm:grid-cols-4">
                   <div className="pr-3">
@@ -853,9 +856,10 @@ export function ValuationToolkitPage({
                   </div>
                 </div>
               </div>
+              )}
             </div>
 
-            {/* Cut-off Grade Paradox Simulator & 106-Mine Log-Log Grade-Tonnage Diagram */}
+            {/* Cut-off Grade Paradox Simulator & Log-Log Grade-Tonnage Diagram */}
             <div className="mt-6">
               <CutoffGradeAndGeologyPanel
                 spotGoldUsdOz={snapshot.benchmarks.spotGoldUsdOz}

@@ -1,3 +1,4 @@
+import { hasCostSample, type CostSample } from '../data/goldMines';
 import { useMemo } from 'react';
 import type { GoldMine } from '../types/mine';
 
@@ -7,7 +8,7 @@ interface CostCurveChartProps {
 }
 
 interface CurveSegment {
-  mine: GoldMine;
+  mine: CostSample;
   xStart: number;
   xEnd: number;
   midPercentile: number;
@@ -20,13 +21,7 @@ interface CurveSegment {
 export function CostCurveChart({ allMines, selectedMine }: CostCurveChartProps) {
   const curveData = useMemo(() => {
     const valid = allMines
-      .filter(
-        (m) =>
-          Number.isFinite(m.aiscUsdPerOz) &&
-          m.aiscUsdPerOz > 0 &&
-          Number.isFinite(m.outputTonnes) &&
-          m.outputTonnes > 0
-      )
+      .filter(hasCostSample)
       .sort((a, b) => a.aiscUsdPerOz - b.aiscUsdPerOz);
 
     const totalOutput = valid.reduce((acc, m) => acc + m.outputTonnes, 0);
@@ -86,7 +81,7 @@ export function CostCurveChart({ allMines, selectedMine }: CostCurveChartProps) 
 
   const yTicks = [0, 500, 1000, 1500, 2000].filter((t) => t <= yMax);
   const selMidX = xScale((selectedSegment.xStart + selectedSegment.xEnd) / 2);
-  const selY = yScale(selectedMine.aiscUsdPerOz);
+  const selY = yScale(selectedSegment.mine.aiscUsdPerOz);
 
   return (
     <div>

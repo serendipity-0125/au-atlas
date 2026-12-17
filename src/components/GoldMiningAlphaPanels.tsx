@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { GoldMine } from '../types/mine';
 import type { MarketSnapshot } from '../types/market';
 import type { RoyaltyPeerQuote } from '../utils/kalmanGoldEngine';
-import { GOLD_MINES } from '../data/goldMines';
+import { GOLD_MINES, getMethodLabel, isPositive } from '../data/goldMines';
 import { computeCompanyValuationRows } from '../utils/valuationEngine';
 
 const TROY_OZ_G = 31.1034768;
@@ -73,7 +73,7 @@ function simulateLaskyOrebody(
   };
 }
 
-// ==================== PANEL 1: CUT-OFF GRADE PARADOX + 106-MINE LOG GRADE-TONNAGE ====================
+// ==================== PANEL 1: CUT-OFF GRADE PARADOX + LOG GRADE-TONNAGE ====================
 
 export function CutoffGradeAndGeologyPanel({
   spotGoldUsdOz,
@@ -364,15 +364,15 @@ export function CutoffGradeAndGeologyPanel({
         </div>
       </section>
 
-      {/* Section B: 106-Mine Geological Log-Log Grade vs Reserves Plot */}
+      {/* Section B: Geological Log-Log Grade vs Reserves Plot */}
       <section className="border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <div className="font-mono-num text-[10px] font-semibold tracking-wider text-[var(--copper-green)] uppercase">
-              GLOBAL 106 GOLD MINES LOG-LOG GRADE-TONNAGE DIAGRAM · 矿床地质经济学双对数品位—储量剖面
+              GLOBAL GOLD MINES LOG-LOG GRADE-TONNAGE DIAGRAM · 矿床地质经济学双对数品位—储量剖面
             </div>
             <h2 className="font-serif-editorial mt-0.5 text-base font-bold">
-              全球 106 座主力金矿证实储量（横轴对数 10t–3,500t）vs 原矿品位（纵轴对数 0.4–18 g/t，点击圆点飞跃卫星矿坑）
+              已披露品位及储量的金矿样本 · 证实储量（横轴对数 10t–3,500t）vs 原矿品位（纵轴对数 0.4–18 g/t，点击圆点飞跃卫星矿坑）
             </h2>
           </div>
 
@@ -383,8 +383,8 @@ export function CutoffGradeAndGeologyPanel({
               <strong className="text-[var(--mineral-gold)]">
                 {hoveredMine.gradeGt} g/t
               </strong>{' '}
-              · AISC <strong>${hoveredMine.aiscUsdPerOz}/oz</strong> ·{' '}
-              {hoveredMine.method}
+              · AISC <strong>{isPositive(hoveredMine.aiscUsdPerOz) ? `$${hoveredMine.aiscUsdPerOz}/oz` : '未披露'}</strong> ·{' '}
+              {getMethodLabel(hoveredMine.method)}
             </div>
           ) : (
             <div className="flex items-center gap-4 text-[11px]">
@@ -399,6 +399,10 @@ export function CutoffGradeAndGeologyPanel({
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-[#1A1A18]" />
                 <span>露地联合开采</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#9E998E]" />
+                <span>方式未披露</span>
               </span>
             </div>
           )}
@@ -458,7 +462,7 @@ const STREAMED_ATLAS_MINES: {
   },
   {
     mineId: 'tongguan-shaanxi',
-    mineName: '陕西潼关与甘肃肃北高品位脉金矿 (中国)',
+    mineName: '陕西潼关德兴金矿 (中国)',
     operator: '潼关黄金 (0340.HK)',
     royaltyCompany: '紫金矿业 (战略入股+金属流合作)',
     dealStructure: '2025 年紫金率先在港股引入预付款金属流包销范式',
@@ -1054,15 +1058,14 @@ function LogGradeReserveScatterSvg({
   const pw = W - padL - padR;
   const ph = H - padT - padB;
 
-  // Log10 Reserves: 10t (1.0) to 4000t (3.6)
-  const minLogX = 0.9;
+  // Include small satellite deposits and low-grade by-products.
+  const minLogX = -1;
   const maxLogX = 3.6;
-  // Log10 Grade: 0.35 g/t (-0.46) to 20 g/t (1.30)
-  const minLogY = -0.45;
+  const minLogY = -1;
   const maxLogY = 1.3;
 
   const xOf = (resT: number) => {
-    const lx = Math.log10(Math.max(8, resT));
+    const lx = Math.log10(resT);
     return (
       padL +
       ((Math.min(maxLogX, Math.max(minLogX, lx)) - minLogX) /
@@ -1071,7 +1074,7 @@ function LogGradeReserveScatterSvg({
     );
   };
   const yOf = (gt: number) => {
-    const ly = Math.log10(Math.max(0.35, gt));
+    const ly = Math.log10(gt);
     return (
       padT +
       ph -
@@ -1088,7 +1091,7 @@ function LogGradeReserveScatterSvg({
         className="w-full min-w-[700px]"
         onMouseLeave={() => onHover(null)}
       >
-        {[10, 30, 100, 300, 1000, 3000].map((rv) => (
+        {[0.1, 0.3, 1, 3, 10, 30, 100, 300, 1000, 3000].map((rv) => (
           <g key={rv}>
             <line
               x1={xOf(rv)}
@@ -1105,12 +1108,12 @@ function LogGradeReserveScatterSvg({
               fontSize="10"
               fill="#6E6A61"
             >
-              {rv}t 储量
+              {rv}t
             </text>
           </g>
         ))}
 
-        {[0.5, 1, 2, 5, 10, 15].map((gv) => (
+        {[0.1, 0.2, 0.5, 1, 2, 5, 10, 15].map((gv) => (
           <g key={gv}>
             <line
               x1={padL}
@@ -1147,15 +1150,16 @@ function LogGradeReserveScatterSvg({
         </text>
 
         {mines.map((m) => {
+          if (!isPositive(m.reservesTonnes) || !isPositive(m.gradeGt)) return null;
           const cx = xOf(m.reservesTonnes);
           const cy = yOf(m.gradeGt);
-          const r = Math.max(3.8, Math.min(11, 3 + Math.sqrt(m.outputTonnes) * 0.9));
+          const r = Math.max(3.8, Math.min(11, 3 + Math.sqrt(Math.max(0, m.outputTonnes ?? 0)) * 0.9));
           const fill =
             m.method === 'Open Pit'
               ? '#9A742B'
               : m.method === 'Underground'
                 ? '#2F6655'
-                : '#1A1A18';
+                : m.method === 'Combined' ? '#1A1A18' : '#9E998E';
           return (
             <g
               key={m.id}

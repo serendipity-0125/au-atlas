@@ -6,13 +6,31 @@ export type Region =
   | 'Eurasia'
   | 'Oceania';
 
-export type MiningMethod = 'Open Pit' | 'Underground' | 'Combined';
+export type MiningMethod = 'Open Pit' | 'Underground' | 'Combined' | 'Undisclosed';
 
-export type CostTier = 'low' | 'mid' | 'high';
+export type MineStatus =
+  | '在产'
+  | '扩建中'
+  | '复产爬坡'
+  | '建设爬坡'
+  | '规划/可研'
+  | '勘探/探矿权'
+  | '停产/维护'
+  | '已闭矿/过期';
+
+export type MineStatusFilter =
+  | 'ALL'
+  | 'GROUP_OPERATING'
+  | 'GROUP_DEVELOPMENT'
+  | 'GROUP_EXPLORATION'
+  | 'GROUP_INACTIVE'
+  | MineStatus;
+
+export type CostTier = 'low' | 'mid' | 'high' | 'unknown';
 
 export type MapMode = 'terrain' | 'satellite';
 
-export type ThematicLayer = 'aisc' | 'risk' | 'segment' | 'disruption';
+export type ThematicLayer = 'aisc' | 'risk' | 'segment' | 'disruption' | 'status';
 
 export type ProjectionMode = 'globe' | 'mercator';
 
@@ -51,24 +69,29 @@ export interface GoldMine {
   operator: string;
   ownership: string;
   /** Controlling company's equity stake percentage (0-100) */
-  equityPct: number;
-  status: '在产' | '复产爬坡' | '扩建中' | '建设爬坡';
+  equityPct: number | null;
+  status: MineStatus;
+  isFlagship?: boolean;
+  licenseNote?: string;
+  /** Affiliated or entrusted assets outside the listed issuer's consolidation scope. */
+  groupOnly?: boolean;
+  resourcesTonnes?: number | null;
   /** Annual gold output in metric tonnes (100% basis) */
-  outputTonnes: number;
+  outputTonnes: number | null;
   /** Annual gold output in thousand troy ounces (100% basis) */
-  outputKoz: number;
+  outputKoz: number | null;
   /** Proven & Probable gold reserves in metric tonnes (100% basis) */
-  reservesTonnes: number;
+  reservesTonnes: number | null;
   /** All-In Sustaining Cost in USD per troy ounce */
-  aiscUsdPerOz: number;
+  aiscUsdPerOz: number | null;
   /** Average reserve/mill head grade in g/t Au */
-  gradeGt: number;
+  gradeGt: number | null;
   method: MiningMethod;
   /** Geological deposit style */
   depositType: string;
   jurisdictionRisk: JurisdictionRisk;
   byProducts: string[];
-  estimatedLomYears: number;
+  estimatedLomYears: number | null;
   thesis: string;
   tags: string[];
   history: AnnualProductionPoint[];

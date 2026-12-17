@@ -3,6 +3,9 @@ import {
   CAMERA_PRESETS,
   COMPANY_GROUPS,
   getCostTier,
+  getMineStatusColor,
+  isFlagshipMine,
+  matchesMineStatusFilter,
   GOLD_MINES,
 } from './data/goldMines';
 import { COPPER_MINES } from './data/copperMines';
@@ -15,6 +18,7 @@ import type {
   MapMode,
   MarketSegment,
   MiningMethod,
+  MineStatusFilter,
   ProjectionMode,
   Region,
   ThematicLayer,
@@ -126,6 +130,8 @@ export default function App() {
   const [selectedRisk, setSelectedRisk] = useState<JurisdictionRisk | 'ALL'>(
     'ALL'
   );
+  const [onlyFlagship, setOnlyFlagship] = useState(false);
+  const [selectedStatus, setSelectedStatus] = useState<MineStatusFilter>('ALL');
   const [sortBy, setSortBy] = useState<SortKey>('output');
   const [selectedMine, setSelectedMine] = useState<GoldMine | null>(null);
   const [flyToRequest, setFlyToRequest] = useState<{
@@ -160,6 +166,8 @@ export default function App() {
   const filteredMines = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const list = GOLD_MINES.filter((mine) => {
+      if (onlyFlagship && !isFlagshipMine(mine)) return false;
+      if (!matchesMineStatusFilter(mine.status, selectedStatus)) return false;
       if (selectedSegment !== 'ALL' && mine.marketSegment !== selectedSegment) {
         return false;
       }
@@ -181,18 +189,22 @@ export default function App() {
       }
       if (q) {
         const hay =
-          `${mine.nameCn} ${mine.nameEn} ${mine.countryCn} ${mine.countryEn} ${mine.companyGroup} ${mine.ticker} ${mine.operator} ${mine.ownership} ${mine.depositType}`.toLowerCase();
+          `${mine.nameCn} ${mine.nameEn} ${mine.countryCn} ${mine.countryEn} ${mine.companyGroup} ${mine.ticker} ${mine.operator} ${mine.tags.join(' ')} ${mine.ownership} ${mine.depositType}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
 
-    return [...list].sort((a, b) => {
-      if (sortBy === 'output') return b.outputTonnes - a.outputTonnes;
-      if (sortBy === 'aisc') return a.aiscUsdPerOz - b.aiscUsdPerOz;
-      return b.reservesTonnes - a.reservesTonnes;
+    return list.sort((a, b) => {
+      if (sortBy === 'output') return (b.outputTonnes ?? -1) - (a.outputTonnes ?? -1);
+      if (sortBy === 'aisc') {
+        return (a.aiscUsdPerOz ?? Number.MAX_VALUE) - (b.aiscUsdPerOz ?? Number.MAX_VALUE);
+      }
+      return (b.reservesTonnes ?? -1) - (a.reservesTonnes ?? -1);
     });
   }, [
+    onlyFlagship,
+    selectedStatus,
     searchQuery,
     selectedSegment,
     selectedCompany,
@@ -226,6 +238,8 @@ export default function App() {
   };
 
   const handleResetFilters = () => {
+    setOnlyFlagship(false);
+    setSelectedStatus('ALL');
     setSearchQuery('');
     setSelectedSegment('ALL');
     setSelectedCompany('ALL');
@@ -326,7 +340,16 @@ export default function App() {
           { color: '#2F6655', label: 'AISC <$1,000' },
           { color: '#9A742B', label: '$1,000–$1,300' },
           { color: '#8F3A2F', label: '>$1,300' },
+          { color: '#9E998E', label: '灰点 = 未披露/暂无产出' },
         ]
+      : thematicLayer === 'status'
+        ? [
+            { color: getMineStatusColor('在产'), label: '在产 / 扩建中' },
+            { color: getMineStatusColor('复产爬坡'), label: '复产爬坡 / 建设爬坡 / 规划可研' },
+            { color: getMineStatusColor('勘探/探矿权'), label: '勘探/探矿权' },
+            { color: getMineStatusColor('停产/维护'), label: '停产/维护' },
+            { color: getMineStatusColor('已闭矿/过期'), label: '已闭矿/过期' },
+          ]
       : thematicLayer === 'risk'
         ? [
             { color: '#2F6655', label: 'Tier-1 低风险' },
@@ -337,7 +360,7 @@ export default function App() {
           ? [
               { color: '#2F6655', label: '绿地/复产正向增量' },
               { color: '#8F3A2F', label: '停产/税改/衰减冲击' },
-              { color: '#9E998E', label: '稳态运营矿山' },
+              { color: '#9E998E', label: '暂无冲击记录' },
             ]
           : [
               { color: '#9A742B', label: 'A/H股中资上市' },
@@ -407,6 +430,10 @@ export default function App() {
           selectedMethod={selectedMethod}
           selectedCostTier={selectedCostTier}
           selectedRisk={selectedRisk}
+          onlyFlagship={onlyFlagship}
+          selectedStatus={selectedStatus}
+          onFlagshipChange={setOnlyFlagship}
+          onStatusChange={setSelectedStatus}
           sortBy={sortBy}
           onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
           onSearchChange={setSearchQuery}
@@ -424,8 +451,8 @@ export default function App() {
           onSelectMine={handleSelectMine}
         />
 
-        <div className="pointer-events-none fixed right-0 bottom-3 left-0 z-10 flex flex-col items-center gap-1.5 px-4">
-          <div className="pointer-events-auto hidden items-center divide-x divide-[var(--border-hairline)] border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 md:flex">
+        <div className={`pointer-events-none fixed bottom-3 z-10 flex flex-col items-center gap-1.5 px-3 ${sidebarCollapsed ? 'left-0' : 'left-0 md:left-[288px]'} ${selectedMine && filteredMines.includes(selectedMine) ? 'right-0 lg:right-[360px]' : 'right-0'}`}>
+          <div className="pointer-events-auto hidden max-w-full items-center divide-x overflow-x-auto whitespace-nowrap divide-[var(--border-hairline)] border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 md:flex">
             {CAMERA_PRESETS.map((preset) => (
               <button
                 key={preset.id}
@@ -438,9 +465,9 @@ export default function App() {
             ))}
           </div>
 
-          <div className="pointer-events-auto hidden items-center gap-3.5 border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 px-3.5 py-1 text-[10.5px] text-[var(--ink-secondary)] sm:flex">
+          <div className="pointer-events-auto hidden max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 px-3.5 py-1 text-[10.5px] text-[var(--ink-secondary)] sm:flex">
             <span className="font-medium text-[var(--ink-muted)]">
-              面积 = 年产量
+              点径随年产量增加
             </span>
             <span className="h-3 w-[1px] bg-[var(--border-hairline)]" />
             {legendItems.map((item) => (
@@ -464,7 +491,7 @@ export default function App() {
           </div>
         </div>
 
-        {selectedMine && (
+        {selectedMine && filteredMines.includes(selectedMine) && (
           <MineDossier
             mine={selectedMine}
             allMines={GOLD_MINES}
