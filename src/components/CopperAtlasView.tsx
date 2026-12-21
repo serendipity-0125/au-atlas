@@ -26,6 +26,7 @@ import {
 } from '../data/copperMines';
 import { COPPER_DISRUPTION_MAP_BY_MINE } from '../data/copperDisruptions';
 import { LB_PER_TONNE } from '../utils/copperValuationEngine';
+import { detectWebGLSupport, MapFallbackNotice } from './MapErrorBoundary';
 
 interface CopperAtlasViewProps {
   spotCopperUsdTon: number;
@@ -338,7 +339,7 @@ export function CopperAtlasView({
           展开铜矿索引 [{filteredMines.length}] →
         </button>
       ) : (
-        <aside className="fixed top-12 bottom-0 left-0 z-20 flex w-[314px] flex-col border-r border-[var(--border-strong)] bg-[var(--bg-surface)]">
+        <aside className="absolute top-0 bottom-0 left-0 z-20 flex w-[314px] flex-col border-r border-[var(--border-strong)] bg-[var(--bg-surface)]">
           <div className="border-b border-[var(--border-strong)] bg-[var(--bg-paper)] px-3 py-2.5">
             <div className="flex items-center justify-between">
               <span className="font-mono-num text-[10px] font-semibold tracking-wider text-[var(--copper-green)] uppercase">
@@ -693,7 +694,7 @@ function CopperMineDossier({
     simCopperTon > 0 ? ((simCopperTon - effAiscTon) / simCopperTon) * 100 : 0;
 
   return (
-    <aside className="fixed top-12 right-0 bottom-0 z-20 flex w-[364px] max-w-[92vw] flex-col border-l border-[var(--border-strong)] bg-[var(--bg-surface)]">
+    <aside className="absolute top-0 right-0 bottom-0 z-20 flex w-[364px] max-w-[92vw] flex-col border-l border-[var(--border-strong)] bg-[var(--bg-surface)]">
       {/* Header */}
       <div className="relative border-b border-[var(--border-strong)] bg-[var(--bg-paper)] px-5 pt-4 pb-3">
         <button
@@ -1311,6 +1312,9 @@ function CopperMapCanvas({
     null
   );
   const [zoom, setZoom] = useState<number>(1.65);
+  const [mapFatalError, setMapFatalError] = useState<string | null>(null);
+  const [tileDegraded, setTileDegraded] = useState<boolean>(false);
+  const [retryNonce, setRetryNonce] = useState<number>(0);
 
   minesRef.current = mines;
   selectedIdRef.current = selectedMine?.id ?? null;
@@ -1445,15 +1449,32 @@ function CopperMapCanvas({
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
-    const map = new maplibregl.Map({
-      container: containerRef.current,
-      style: buildCopperMapStyle(mapMode),
-      center: [15, 8],
-      zoom: 1.65,
-      minZoom: 1.1,
-      maxZoom: 18,
-      attributionControl: false,
-    });
+    const glCheck = detectWebGLSupport();
+    if (!glCheck.supported) {
+      setMapFatalError(glCheck.reason ?? 'WebGL 不可用');
+      return;
+    }
+
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
+        container: containerRef.current,
+        style: buildCopperMapStyle(mapMode),
+        center: [15, 8],
+        zoom: 1.65,
+        minZoom: 1.1,
+        maxZoom: 18,
+        attributionControl: false,
+      });
+    } catch (err) {
+      setMapFatalError(
+        err instanceof Error ? err.message : '铜矿地图引擎初始化失败'
+      );
+      return;
+    }
+
+    setMapFatalError(null);
+    setTileDegraded(false);
 
     map.addControl(
       new maplibregl.ScaleControl({ maxWidth: 110, unit: 'metric' }),
@@ -1467,7 +1488,7 @@ function CopperMapCanvas({
       'bottom-right'
     );
     map.addControl(
-      new maplibregl.AttributionControl({ compact: true }),
+      new maplibregl.AttributionControl({ compact: false }),
       'bottom-right'
     );
 
@@ -1477,6 +1498,26 @@ function CopperMapCanvas({
       offset: 12,
     });
     popupRef.current = popup;
+
+    const canvas = map.getCanvas();
+    const handleContextLost = (ev: Event) => {
+      ev.preventDefault();
+      setMapFatalError('WebGL 上下文已丢失，请点击重试恢复地图画布');
+    };
+    const handleContextRestored = () => setMapFatalError(null);
+    canvas.addEventListener('webglcontextlost', handleContextLost, false);
+    canvas.addEventListener('webglcontextrestored', handleContextRestored, false);
+
+    map.on('error', (e: { error?: { message?: string }; sourceId?: string }) => {
+      const msg = e?.error?.message ?? '';
+      if (e?.sourceId || /tile|fetch|network|404|failed to load/i.test(msg)) {
+        setTileDegraded(true);
+        return;
+      }
+      if (/webgl|context|shader/i.test(msg)) {
+        setMapFatalError(msg || 'WebGL 渲染异常');
+      }
+    });
 
     map.on('style.load', () => {
       try {
@@ -1546,11 +1587,14 @@ function CopperMapCanvas({
 
     mapRef.current = map;
     return () => {
+      canvas.removeEventListener('webglcontextlost', handleContextLost, false);
+      canvas.removeEventListener('webglcontextrestored', handleContextRestored, false);
+      popup.remove();
       map.remove();
       mapRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [retryNonce]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1602,12 +1646,32 @@ function CopperMapCanvas({
     });
   }, [flyToRequest]);
 
+  if (mapFatalError) {
+    return (
+      <MapFallbackNotice
+        detail={mapFatalError}
+        onRetry={() => {
+          setMapFatalError(null);
+          setRetryNonce((n) => n + 1);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="relative h-full w-full bg-[#E6E0D3]">
       <div ref={containerRef} className="h-full w-full" />
+      {tileDegraded && (
+        <div
+          role="status"
+          className="absolute top-3 left-1/2 z-10 -translate-x-1/2 border border-[#aa663d] bg-[#efe8dc]/95 px-3 py-1 text-[11px] text-[#76402e]"
+        >
+          部分外部底图瓦片加载受限，铜矿列表与详情仍可查阅。
+        </div>
+      )}
 
       {/* Top-Right Cartographic Coordinate & Zoom Readout */}
-      <div className="pointer-events-none fixed top-14 right-4 z-10 hidden border border-[var(--border-strong)] bg-[var(--bg-surface)]/92 px-2.5 py-1 font-mono-num text-[10px] text-[var(--ink-secondary)] lg:block">
+      <div className="pointer-events-none absolute top-3 right-4 z-10 hidden border border-[var(--border-strong)] bg-[var(--bg-surface)]/92 px-2.5 py-1 font-mono-num text-[10px] text-[var(--ink-secondary)] lg:block">
         {cursor
           ? `${Math.abs(cursor.lat).toFixed(2)}°${cursor.lat >= 0 ? 'N' : 'S'}  ${Math.abs(cursor.lng).toFixed(2)}°${cursor.lng >= 0 ? 'E' : 'W'}`
           : '15.00°E  08.00°N'}{' '}

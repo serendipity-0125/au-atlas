@@ -11,6 +11,14 @@ import {
 } from '../data/goldMines';
 import { buildBeltsGeoJSON } from '../data/metallogenicBelts';
 import { DISRUPTION_MAP_BY_MINE } from '../data/supplyDisruptions';
+import { detectWebGLSupport, MapFallbackNotice } from './MapErrorBoundary';
+
+export interface SavedMapCamera {
+  center: [number, number];
+  zoom: number;
+  pitch: number;
+  bearing: number;
+}
 
 interface MineMapProps {
   mines: GoldMine[];
@@ -19,6 +27,9 @@ interface MineMapProps {
   thematicLayer: ThematicLayer;
   showBelts: boolean;
   projection: ProjectionMode;
+  initialCamera?: SavedMapCamera | null;
+  onCameraSave?: (camera: SavedMapCamera) => void;
+  onOpenValuation?: () => void;
   flyToRequest: {
     center: [number, number];
     zoom: number;
@@ -215,6 +226,9 @@ export function MineMap({
   thematicLayer,
   showBelts,
   projection,
+  initialCamera = null,
+  onCameraSave,
+  onOpenValuation,
   flyToRequest,
   onSelectMine,
 }: MineMapProps) {
@@ -226,19 +240,24 @@ export function MineMap({
   const thematicLayerRef = useRef<ThematicLayer>(thematicLayer);
   const showBeltsRef = useRef<boolean>(showBelts);
   const onSelectMineRef = useRef(onSelectMine);
+  const onCameraSaveRef = useRef(onCameraSave);
   const modeRef = useRef<MapMode>(mapMode);
   const projectionRef = useRef<ProjectionMode>(projection);
 
   const [cursorCoords, setCursorCoords] = useState<{ lat: number; lng: number } | null>(
     null
   );
-  const [zoomLevel, setZoomLevel] = useState<number>(1.65);
+  const [zoomLevel, setZoomLevel] = useState<number>(initialCamera?.zoom ?? 1.65);
+  const [mapFatalError, setMapFatalError] = useState<string | null>(null);
+  const [tileDegraded, setTileDegraded] = useState<boolean>(false);
+  const [retryNonce, setRetryNonce] = useState<number>(0);
 
   minesRef.current = mines;
   selectedIdRef.current = selectedMine?.id ?? null;
   thematicLayerRef.current = thematicLayer;
   showBeltsRef.current = showBelts;
   onSelectMineRef.current = onSelectMine;
+  onCameraSaveRef.current = onCameraSave;
   projectionRef.current = projection;
 
   const attachOverlays = (map: maplibregl.Map) => {
@@ -319,10 +338,21 @@ export function MineMap({
       source: 'mines',
       paint: {
         'circle-radius': radius,
-        'circle-color': ['get', 'color'],
-        'circle-opacity': ['case', ['==', ['get', 'hasOutput'], 1], 0.9, 0.62],
-        'circle-stroke-color': '#FBF9F4',
-        'circle-stroke-width': ['case', ['==', ['get', 'selected'], 1], 2.2, 1.3],
+        // Hollow circle for mines without disclosed output (M4.4)
+        'circle-color': [
+          'case',
+          ['==', ['get', 'hasOutput'], 1],
+          ['get', 'color'],
+          '#fcfbf8',
+        ],
+        'circle-opacity': ['case', ['==', ['get', 'hasOutput'], 1], 0.9, 0.85],
+        'circle-stroke-color': [
+          'case',
+          ['==', ['get', 'hasOutput'], 1],
+          '#FBF9F4',
+          ['get', 'color'],
+        ],
+        'circle-stroke-width': ['case', ['==', ['get', 'selected'], 1], 2.4, 1.5],
       },
     });
   };
@@ -330,15 +360,34 @@ export function MineMap({
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
-    const map = new maplibregl.Map({
-      container: containerRef.current,
-      style: buildStyle(mapMode),
-      center: [22, 18],
-      zoom: 1.65,
-      minZoom: 1.1,
-      maxZoom: 18,
-      attributionControl: false,
-    });
+    const glCheck = detectWebGLSupport();
+    if (!glCheck.supported) {
+      setMapFatalError(glCheck.reason ?? 'WebGL 不可用');
+      return;
+    }
+
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
+        container: containerRef.current,
+        style: buildStyle(mapMode),
+        center: initialCamera?.center ?? [22, 18],
+        zoom: initialCamera?.zoom ?? 1.65,
+        pitch: initialCamera?.pitch ?? 0,
+        bearing: initialCamera?.bearing ?? 0,
+        minZoom: 1.1,
+        maxZoom: 18,
+        attributionControl: false,
+      });
+    } catch (err) {
+      setMapFatalError(
+        err instanceof Error ? err.message : '地图引擎初始化失败'
+      );
+      return;
+    }
+
+    setMapFatalError(null);
+    setTileDegraded(false);
 
     map.addControl(
       new maplibregl.ScaleControl({ maxWidth: 110, unit: 'metric' }),
@@ -349,7 +398,7 @@ export function MineMap({
       'bottom-right'
     );
     map.addControl(
-      new maplibregl.AttributionControl({ compact: true }),
+      new maplibregl.AttributionControl({ compact: false }),
       'bottom-right'
     );
 
@@ -364,12 +413,37 @@ export function MineMap({
       try {
         map.setProjection({ type: projectionRef.current });
       } catch {
-        // ignore
+        // ignore unsupported projection on fallback drivers
       }
       attachOverlays(map);
     };
 
+    const handleMapError = (e: { error?: { message?: string; status?: number }; sourceId?: string }) => {
+      const msg = e?.error?.message ?? '';
+      // Individual raster tile failures must NOT crash or blank the map (M4.4)
+      if (e?.sourceId || /tile|fetch|network|404|failed to load/i.test(msg)) {
+        setTileDegraded(true);
+        return;
+      }
+      if (/webgl|context|shader/i.test(msg)) {
+        setMapFatalError(msg || 'WebGL 渲染上下文异常');
+      }
+    };
+
+    const canvas = map.getCanvas();
+    const handleContextLost = (ev: Event) => {
+      ev.preventDefault();
+      setMapFatalError('WebGL 上下文已丢失，请点击重试恢复地图画布');
+    };
+    const handleContextRestored = () => {
+      setMapFatalError(null);
+    };
+
+    canvas.addEventListener('webglcontextlost', handleContextLost, false);
+    canvas.addEventListener('webglcontextrestored', handleContextRestored, false);
+
     map.on('style.load', handleStyleLoad);
+    map.on('error', handleMapError);
 
     map.on('mousemove', (e) => {
       setCursorCoords({ lat: e.lngLat.lat, lng: e.lngLat.lng });
@@ -447,12 +521,25 @@ export function MineMap({
     mapRef.current = map;
 
     return () => {
+      try {
+        const c = map.getCenter();
+        onCameraSaveRef.current?.({
+          center: [c.lng, c.lat],
+          zoom: map.getZoom(),
+          pitch: map.getPitch(),
+          bearing: map.getBearing(),
+        });
+      } catch {
+        // ignore if already destroyed
+      }
+      canvas.removeEventListener('webglcontextlost', handleContextLost, false);
+      canvas.removeEventListener('webglcontextrestored', handleContextRestored, false);
       popup.remove();
       map.remove();
       mapRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [retryNonce]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -508,6 +595,19 @@ export function MineMap({
     });
   }, [flyToRequest]);
 
+  if (mapFatalError) {
+    return (
+      <MapFallbackNotice
+        detail={mapFatalError}
+        onRetry={() => {
+          setMapFatalError(null);
+          setRetryNonce((n) => n + 1);
+        }}
+        onOpenValuation={onOpenValuation}
+      />
+    );
+  }
+
   return (
     <div
       className={`relative h-full w-full ${
@@ -515,6 +615,15 @@ export function MineMap({
       }`}
     >
       <div ref={containerRef} className="h-full w-full" />
+
+      {tileDegraded && (
+        <div
+          role="status"
+          className="absolute top-3 left-1/2 z-10 -translate-x-1/2 border border-[#aa663d] bg-[#efe8dc]/95 px-3 py-1 text-[11px] text-[#76402e]"
+        >
+          部分外部底图瓦片加载受限，矿山点位与列表仍可正常查阅。
+        </div>
+      )}
 
       {/* Cartographic North Arrow + Coordinate / Zoom Readout */}
       <div className="pointer-events-none absolute top-[60px] right-3 z-10 hidden flex-col items-end gap-1.5 sm:flex">

@@ -8,6 +8,11 @@ import {
   BUSINESS_MODEL_OPTIONS,
   getMarketCategoryLabel,
 } from '../data/companyProfiles';
+import { resolveSecurityMaster } from '../data/securityMaster';
+import {
+  getCompanyEvidenceList,
+  getCompanyOwnershipRecords,
+} from '../data/evidenceLayer';
 
 interface CompanyDirectoryPageProps {
   initialCompanyGroup?: string | null;
@@ -135,26 +140,44 @@ export function CompanyDirectoryPage({
   const p = activeCompany.profile;
   const g = p.annualReportGold;
   const mix = p.grossProfitMix;
+  const ownershipRecords = useMemo(
+    () => getCompanyOwnershipRecords(p.companyGroup),
+    [p.companyGroup]
+  );
+  const evidenceRecords = useMemo(
+    () => getCompanyEvidenceList(p.companyGroup),
+    [p.companyGroup]
+  );
+
+  const countA = allCompanies.filter(
+    ({ profile }) =>
+      profile.marketCategory === 'A_SHARE' || profile.marketCategory === 'AH_DUAL'
+  ).length;
+  const countHk = allCompanies.filter(
+    ({ profile }) => profile.marketCategory === 'HK_SHARE'
+  ).length;
+  const countGlobal = allCompanies.filter(
+    ({ profile }) =>
+      profile.marketCategory === 'OVERSEAS' ||
+      profile.marketCategory === 'STATE_UNLISTED'
+  ).length;
 
   return (
-    <div className="fixed top-12 right-0 bottom-0 left-0 flex flex-col overflow-hidden bg-[var(--bg-paper)] lg:flex-row">
+    <div className="mx-auto flex min-h-[calc(100vh-56px)] max-w-[1540px] flex-col bg-[var(--atlas-paper)] lg:flex-row">
       {/* ====================================================================
           LEFT PANE: High-Density Institutional Company Index Table
           ==================================================================== */}
-      <div className="flex h-[46vh] w-full flex-col border-b border-[var(--border-strong)] bg-[var(--bg-surface)] lg:h-full lg:w-[50%] lg:border-r lg:border-b-0 xl:w-[48%]">
+      <div className="flex max-h-[55vh] w-full flex-col border-b border-[var(--atlas-line)] bg-[var(--bg-surface)] lg:max-h-[calc(100vh-92px)] lg:w-[46%] lg:border-r lg:border-b-0">
         {/* Filter & Summary Header */}
-        <div className="space-y-2.5 border-b border-[var(--border-strong)] bg-[var(--bg-paper)] px-4 py-3">
+        <div className="space-y-2.5 border-b border-[var(--atlas-line)] bg-[var(--atlas-paper)] px-4 py-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
-              <span className="font-mono-num text-[10px] font-semibold tracking-widest text-[var(--mineral-gold)] uppercase">
-                CORPORATE FUNDAMENTAL DATABASE
-              </span>
-              <h1 className="font-serif-editorial text-base font-bold text-[var(--ink-primary)]">
-                全球及中资上市黄金矿企全景数据库 ({filteredCompanies.length}/{allCompanies.length})
+              <h1 className="font-serif-editorial text-lg font-bold text-[var(--atlas-text)]">
+                黄金矿企档案库 ({filteredCompanies.length}/{allCompanies.length})
               </h1>
             </div>
-            <div className="font-mono-num text-[10.5px] text-[var(--ink-secondary)]">
-              矿产金合计 <strong className="text-[var(--mineral-gold)]">{totalCorpMined.toFixed(0)}t</strong> · 储量{' '}
+            <div className="font-mono-num text-[11px] text-[var(--atlas-muted)]">
+              矿产金合计 <strong className="text-[var(--atlas-text)]">{totalCorpMined.toFixed(0)}t</strong> · 储量{' '}
               <strong>{totalCorpReserves.toLocaleString()}t</strong> · 资源量{' '}
               <strong>{totalCorpResources.toLocaleString()}t</strong> · 在建管线{' '}
               <strong>{totalPipelineProjects}项</strong>
@@ -162,14 +185,14 @@ export function CompanyDirectoryPage({
           </div>
 
           {/* Market Segment Tabs */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2 text-[11px]">
-            <div className="flex items-center gap-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--atlas-line)] pt-2 text-[11.5px]">
+            <div className="flex flex-wrap items-center gap-3.5">
               {(
                 [
-                  { key: 'ALL', label: '全部矿企 (39)' },
-                  { key: 'CN_A_AH', label: 'A股 / A+H (15)' },
-                  { key: 'CN_HK', label: '港股 H股 (5)' },
-                  { key: 'OVERSEAS_ALL', label: '海外及主权 (19)' },
+                  { key: 'ALL', label: `全部 (${allCompanies.length})` },
+                  { key: 'CN_A_AH', label: `A股 / A+H (${countA})` },
+                  { key: 'CN_HK', label: `港股 (${countHk})` },
+                  { key: 'OVERSEAS_ALL', label: `海外及非上市 (${countGlobal})` },
                 ] as const
               ).map((tab) => {
                 const active = marketFilter === tab.key;
@@ -392,9 +415,17 @@ export function CompanyDirectoryPage({
                 {p.listings.join(' · ')}
               </span>
               <span className="text-[11px] text-[var(--ink-muted)]">
-                {getMarketCategoryLabel(p.marketCategory)} · {p.ownershipType} · 总部：{p.headquarters}
+                {resolveSecurityMaster(p.companyGroup)?.state === 'delisted'
+                  ? '已终止上市（历史档案）'
+                  : getMarketCategoryLabel(p.marketCategory)}{' '}
+                · {p.ownershipType} · 总部：{p.headquarters}
               </span>
             </div>
+            {resolveSecurityMaster(p.companyGroup)?.state === 'delisted' && (
+              <div className="mt-2 border-l-2 border-[var(--atlas-exception)] bg-[#efe8dc] px-3 py-2 text-xs text-[#76402e]">
+                {resolveSecurityMaster(p.companyGroup)?.statusEvidence}
+              </div>
+            )}
 
             <div className="mt-1.5 flex flex-wrap items-end justify-between gap-3">
               <div>
@@ -658,6 +689,81 @@ export function CompanyDirectoryPage({
                 </div>
               ))}
             </div>
+          </section>
+
+          {/* 5.5 Ownership Interest Overlay & Evidence Provenance (P1-2) */}
+          <section className="py-4">
+            <div className="mb-2 flex items-baseline justify-between gap-2">
+              <h3 className="text-[11.5px] font-bold tracking-wide text-[var(--ink-primary)]">
+                矿权穿透、并表边界与字段证据链
+              </h3>
+              <span className="font-mono-num text-[10px] text-[var(--ink-muted)]">
+                矿权记录 {ownershipRecords.length} 条 · 证据条目 {evidenceRecords.length} 条
+              </span>
+            </div>
+
+            {ownershipRecords.length > 0 ? (
+              <div className="space-y-2">
+                {ownershipRecords.map((ov) => (
+                  <div
+                    key={`${ov.assetId}-${ov.validFrom}`}
+                    className="border border-[var(--border-hairline)] bg-[var(--bg-paper)] px-3 py-2 text-[11px]"
+                  >
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="font-semibold text-[var(--ink-primary)]">
+                        {ov.assetNameCn}{' '}
+                        <span className="font-mono-num text-[10px] font-normal text-[var(--ink-muted)]">
+                          ({ov.assetId})
+                        </span>
+                      </span>
+                      <span className="font-mono-num text-[10.5px] text-[var(--ink-secondary)]">
+                        经济权益 {ov.economicPct}% · 表决权 {ov.votingPct !== null ? `${ov.votingPct}%` : '待核'} ·{' '}
+                        {ov.consolidation === 'consolidated'
+                          ? '控股并表'
+                          : ov.consolidation === 'equity_method'
+                            ? '权益法'
+                            : ov.consolidation === 'pending_closing'
+                              ? '待核交割'
+                              : '集团非上市'}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 font-mono-num text-[10px] text-[var(--ink-muted)]">
+                      生效区间：{ov.validFrom} 至 {ov.validTo ?? '至今'} · 来源ID：{ov.sourceId}
+                    </div>
+                    {ov.notes && (
+                      <p className="mt-1 text-[10.5px] text-[var(--ink-secondary)]">{ov.notes}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[11px] text-[var(--ink-muted)]">
+                当前仅紫金矿业、灵宝黄金、招金矿业、中金黄金已完成逐矿矿权穿透与并表边界试点覆盖；其余公司保持基础年报汇总口径。
+              </p>
+            )}
+
+            {evidenceRecords.length > 0 && (
+              <div className="mt-2.5 space-y-1.5 border-t border-[var(--border-hairline)] pt-2">
+                {evidenceRecords.map((ev) => (
+                  <div key={ev.id} className="text-[10.5px] text-[var(--ink-secondary)]">
+                    <span className="font-semibold text-[var(--ink-primary)]">
+                      [{ev.metricLabelCn}]
+                    </span>{' '}
+                    <span className="font-mono-num">
+                      {ev.rawValue} {ev.rawUnit}
+                    </span>{' '}
+                    · {ev.sourceDocument}（{ev.pageOrTable}）· 状态：
+                    <strong>
+                      {ev.reviewStatus === 'verified_filing'
+                        ? '原件已核'
+                        : ev.reviewStatus === 'cross_checked'
+                          ? '交叉核对'
+                          : '待核原件'}
+                    </strong>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
 
           {/* 6. Provenance Footnote */}

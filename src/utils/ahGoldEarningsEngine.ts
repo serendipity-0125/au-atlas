@@ -1,35 +1,42 @@
 import type { CompanyProfile } from '../types/company';
-import type { EquityQuoteSnapshot, MarketSnapshot } from '../types/market';
+import type {
+  EquityQuoteSnapshot,
+  MarketSnapshot,
+  Quality,
+  SecurityState,
+} from '../types/market';
 import { CHINA_COMPANY_PROFILES } from '../data/companiesChina';
+import {
+  evaluateEquityQuality,
+  normalizeMarketSnapshot,
+  type NormalizedMarketSnapshot,
+} from './marketQuality';
+import {
+  GRAMS_PER_TROY_OZ,
+  tonnesTimesRmbPerGramToYi,
+  usdMillionsToRmbYi,
+} from './units';
 
-export const TROY_OZ_GRAMS = 31.1034768;
+export const TROY_OZ_GRAMS = GRAMS_PER_TROY_OZ;
 
 export interface AhCompanyEarningsCalibration {
   companyGroup: string;
-  /** Product realization ratio vs SGE Au99.99 (%): ~99% for doré/bullion, ~88–92% for concentrate sellers */
   payableRealizationPct: number;
-  /** Direct mining & processing cash cost in RMB/g (2024A baseline) */
   baseDirectCostRmbG: number;
-  /** Ad-valorem resource tax & overseas royalty rate (% of realized gold revenue) */
   resourceTaxRoyaltyPct: number;
-  /** Corporate G&A, R&D, safety reserve & net debt interest expense allocated to gold (RMB/g) */
   periodAdminFinanceRmbG: number;
-  /** Effective corporate income tax rate (%) */
   effectiveTaxPct: number;
-  /** Attributable parent equity share of consolidated mined gold output (%) */
   attributableSharePct: number;
-  /** Baseline quarterly attributable net profit from non-gold businesses (Cu/Sb/PbZn/Smelting) in RMB 亿元 */
   baseNonGoldQuarterlyNetRmbB: number;
-  /** Non-gold primary driver tag */
   nonGoldDriverNote: string;
-  /** 2025E annualized consolidated mined gold guidance/run-rate (tonnes) */
   runRate2025MinedTonnes: number;
-  /** 2027E target consolidated mined gold including in-construction pipeline (tonnes) */
   target2027MinedTonnes: number;
+  calibrationNote: string;
 }
 
 /**
- * 20 家 A/H 股上市金企单季盈利模型校准参数表（严格 1:1 对应 CHINA_COMPANY_PROFILES）
+ * 20 家中资 A/H 金企历史校准模型参数（2024 基线 / 2025E 运行率 / 2027E 目标）。
+ * 属历史模型研究假设，未接实时季报实绩，不可将模型输出视为已披露财务结果。
  */
 export const AH_GOLD_CALIBRATIONS: Record<string, AhCompanyEarningsCalibration> = {
   紫金矿业: {
@@ -40,23 +47,25 @@ export const AH_GOLD_CALIBRATIONS: Record<string, AhCompanyEarningsCalibration> 
     periodAdminFinanceRmbG: 34,
     effectiveTaxPct: 23,
     attributableSharePct: 84,
-    baseNonGoldQuarterlyNetRmbB: 66.0, // 百万吨级矿产铜+锌银贡献强劲非金底盘
-    nonGoldDriverNote: '107万吨矿产铜+锌银巨额利润底盘',
+    baseNonGoldQuarterlyNetRmbB: 66.0,
+    nonGoldDriverNote: '矿产铜与锌银等非金板块季度归母利润假设底盘',
     runRate2025MinedTonnes: 85.0,
     target2027MinedTonnes: 105.0,
+    calibrationNote: '历史模型：2024 年报 72.938t 基线；2025E/2027E 为公开规划情景假设',
   },
   山东黄金: {
     companyGroup: '山东黄金',
     payableRealizationPct: 99.2,
     baseDirectCostRmbG: 258,
     resourceTaxRoyaltyPct: 4.8,
-    periodAdminFinanceRmbG: 62, // 含并购及深井基建财务费用与总部费用
+    periodAdminFinanceRmbG: 62,
     effectiveTaxPct: 26,
-    attributableSharePct: 81, // 控股山金国际28.9%及部分合资矿权少数股东损益
+    attributableSharePct: 81,
     baseNonGoldQuarterlyNetRmbB: 1.6,
     nonGoldDriverNote: '控股山金国际并表铅锌银及少量精炼',
     runRate2025MinedTonnes: 53.5,
     target2027MinedTonnes: 68.0,
+    calibrationNote: '历史模型：含并购财务费用与少数股东权益折算假设',
   },
   中金黄金: {
     companyGroup: '中金黄金',
@@ -66,49 +75,53 @@ export const AH_GOLD_CALIBRATIONS: Record<string, AhCompanyEarningsCalibration> 
     periodAdminFinanceRmbG: 44,
     effectiveTaxPct: 24,
     attributableSharePct: 86,
-    baseNonGoldQuarterlyNetRmbB: 4.8, // 乌山铜钼矿+三鑫铜+中原冶炼稳定贡献
-    nonGoldDriverNote: '约8万吨矿产铜+钼及中原冶炼',
+    baseNonGoldQuarterlyNetRmbB: 4.8,
+    nonGoldDriverNote: '乌山铜钼、三鑫铜及中原冶炼非金板块',
     runRate2025MinedTonnes: 19.2,
-    target2027MinedTonnes: 29.0, // 纱岭金矿投产跃升
+    target2027MinedTonnes: 29.0,
+    calibrationNote: '历史模型：2027E 含纱岭金矿爬坡情景（未接实际投产实绩）',
   },
   招金矿业: {
     companyGroup: '招金矿业',
     payableRealizationPct: 98.8,
     baseDirectCostRmbG: 238,
     resourceTaxRoyaltyPct: 4.8,
-    periodAdminFinanceRmbG: 58, // 永续债/有息负债财务成本较高
+    periodAdminFinanceRmbG: 58,
     effectiveTaxPct: 25,
-    attributableSharePct: 83, // 海域金矿持股70%
+    attributableSharePct: 83,
     baseNonGoldQuarterlyNetRmbB: 0.7,
-    nonGoldDriverNote: '少量伴生铜银与冶炼加工',
+    nonGoldDriverNote: '伴生铜银与冶炼加工',
     runRate2025MinedTonnes: 23.5,
-    target2027MinedTonnes: 36.5, // 瑞海海域金矿达产核心增量
+    target2027MinedTonnes: 36.5,
+    calibrationNote: '历史模型：海域/瑞海金矿持股 70%，达产进度待公告核验',
   },
   赤峰黄金: {
     companyGroup: '赤峰黄金',
     payableRealizationPct: 98.5,
     baseDirectCostRmbG: 268,
-    resourceTaxRoyaltyPct: 6.2, // 老挝与加纳海外特许权使用费率略高于国内
+    resourceTaxRoyaltyPct: 6.2,
     periodAdminFinanceRmbG: 42,
     effectiveTaxPct: 27,
-    attributableSharePct: 83, // 塞班90% + 瓦萨62% + 国内100%加权
+    attributableSharePct: 83,
     baseNonGoldQuarterlyNetRmbB: 0.85,
     nonGoldDriverNote: '塞班电解铜/稀土及瀚丰铅锌钼',
     runRate2025MinedTonnes: 16.5,
     target2027MinedTonnes: 21.0,
+    calibrationNote: '历史模型：海外特许权税与少数股东加权估算',
   },
   山金国际: {
     companyGroup: '山金国际',
     payableRealizationPct: 99.0,
-    baseDirectCostRmbG: 178, // 全A股最低克金直接成本标杆
+    baseDirectCostRmbG: 178,
     resourceTaxRoyaltyPct: 4.4,
-    periodAdminFinanceRmbG: 26, // 账面净现金充裕，财务费用为负/极低
+    periodAdminFinanceRmbG: 26,
     effectiveTaxPct: 22,
     attributableSharePct: 92,
-    baseNonGoldQuarterlyNetRmbB: 1.45, // 玉龙矿业高品位铅锌银
-    nonGoldDriverNote: '玉龙矿业高毛利铅锌银精矿',
+    baseNonGoldQuarterlyNetRmbB: 1.45,
+    nonGoldDriverNote: '玉龙矿业铅锌银精矿',
     runRate2025MinedTonnes: 8.6,
-    target2027MinedTonnes: 13.8, // 纳米比亚 Twin Hills 投产跃迁
+    target2027MinedTonnes: 13.8,
+    calibrationNote: '历史模型：2027E 含 Twin Hills 建设投产假设',
   },
   灵宝黄金: {
     companyGroup: '灵宝黄金',
@@ -119,22 +132,24 @@ export const AH_GOLD_CALIBRATIONS: Record<string, AhCompanyEarningsCalibration> 
     effectiveTaxPct: 25,
     attributableSharePct: 93,
     baseNonGoldQuarterlyNetRmbB: 0.35,
-    nonGoldDriverNote: '灵宝火法冶炼综合回收银铜硫酸',
+    nonGoldDriverNote: '灵宝冶炼综合回收银铜硫酸',
     runRate2025MinedTonnes: 8.8,
     target2027MinedTonnes: 11.5,
+    calibrationNote: '历史模型：未纳入未经交割确认的新增并购并表产量',
   },
   湖南黄金: {
     companyGroup: '湖南黄金',
     payableRealizationPct: 97.5,
     baseDirectCostRmbG: 240,
     resourceTaxRoyaltyPct: 4.2,
-    periodAdminFinanceRmbG: 36, // 净现金无有息负债压力
-    effectiveTaxPct: 20, // 高新技术企业优惠税率
+    periodAdminFinanceRmbG: 36,
+    effectiveTaxPct: 20,
     attributableSharePct: 96,
-    baseNonGoldQuarterlyNetRmbB: 2.35, // 全球锑品牛市高额利润贡献！
-    nonGoldDriverNote: '全球锑品龙头 (~3万吨锑品+仲钨酸铵)',
+    baseNonGoldQuarterlyNetRmbB: 2.35,
+    nonGoldDriverNote: '锑品与仲钨酸铵业务',
     runRate2025MinedTonnes: 5.5,
-    target2027MinedTonnes: 7.8, // 甘肃加鑫投产
+    target2027MinedTonnes: 7.8,
+    calibrationNote: '历史模型：含锑业务周期波动敏感性',
   },
   恒邦股份: {
     companyGroup: '恒邦股份',
@@ -144,23 +159,25 @@ export const AH_GOLD_CALIBRATIONS: Record<string, AhCompanyEarningsCalibration> 
     periodAdminFinanceRmbG: 54,
     effectiveTaxPct: 23,
     attributableSharePct: 95,
-    baseNonGoldQuarterlyNetRmbB: 1.35, // 多金属火法冶炼白银电解铜稀散金属回收
-    nonGoldDriverNote: '百吨级冶炼副产白银/铜/硫酸/锑铋',
+    baseNonGoldQuarterlyNetRmbB: 1.35,
+    nonGoldDriverNote: '冶炼副产白银、铜、硫酸及稀散金属',
     runRate2025MinedTonnes: 2.9,
-    target2027MinedTonnes: 5.8, // 辽上金矿扩建投产
+    target2027MinedTonnes: 5.8,
+    calibrationNote: '历史模型：冶炼加工与套保敞口未在单表全额反映',
   },
   中国黄金国际: {
     companyGroup: '中国黄金国际',
-    payableRealizationPct: 95.5, // 长山壕合质金 + 甲玛含金铜精矿加权
+    payableRealizationPct: 95.5,
     baseDirectCostRmbG: 252,
     resourceTaxRoyaltyPct: 4.6,
     periodAdminFinanceRmbG: 38,
     effectiveTaxPct: 22,
     attributableSharePct: 98,
-    baseNonGoldQuarterlyNetRmbB: 3.1, // 西藏甲玛年产6–8万吨铜高盈利贡献！
-    nonGoldDriverNote: '西藏甲玛矿产铜(5–8万吨/年)+钼银',
+    baseNonGoldQuarterlyNetRmbB: 3.1,
+    nonGoldDriverNote: '西藏甲玛矿产铜及钼银',
     runRate2025MinedTonnes: 6.2,
     target2027MinedTonnes: 7.8,
+    calibrationNote: '历史模型：甲玛二期复产节奏以公告为准',
   },
   西部黄金: {
     companyGroup: '西部黄金',
@@ -171,74 +188,80 @@ export const AH_GOLD_CALIBRATIONS: Record<string, AhCompanyEarningsCalibration> 
     effectiveTaxPct: 23,
     attributableSharePct: 96,
     baseNonGoldQuarterlyNetRmbB: 0.45,
-    nonGoldDriverNote: '百源丰高品位锰矿与电解金属锰',
+    nonGoldDriverNote: '百源丰锰矿与电解金属锰',
     runRate2025MinedTonnes: 3.3,
     target2027MinedTonnes: 4.5,
+    calibrationNote: '历史模型',
   },
   四川黄金: {
     companyGroup: '四川黄金',
-    payableRealizationPct: 90.5, // 主售浮选金精矿予下游冶炼厂，存在精矿计价系数折扣
+    payableRealizationPct: 90.5,
     baseDirectCostRmbG: 196,
     resourceTaxRoyaltyPct: 4.2,
-    periodAdminFinanceRmbG: 25, // 净现金极简单一矿山架构
-    effectiveTaxPct: 15, // 西部大开发 15% 优惠所得税率
+    periodAdminFinanceRmbG: 25,
+    effectiveTaxPct: 15,
     attributableSharePct: 100,
     baseNonGoldQuarterlyNetRmbB: 0.0,
-    nonGoldDriverNote: '100% 纯金精矿合质金零杂业',
+    nonGoldDriverNote: '纯金精矿及合质金采选',
     runRate2025MinedTonnes: 2.0,
     target2027MinedTonnes: 2.5,
+    calibrationNote: '历史模型：按浮选精矿计价系数折算',
   },
   '招金黄金(中润)': {
     companyGroup: '招金黄金(中润)',
     payableRealizationPct: 98.5,
-    baseDirectCostRmbG: 325, // 斐济瓦图科拉老矿技改期成本偏高，高金价扭亏弹性大
+    baseDirectCostRmbG: 325,
     resourceTaxRoyaltyPct: 5.5,
     periodAdminFinanceRmbG: 65,
     effectiveTaxPct: 25,
     attributableSharePct: 92,
     baseNonGoldQuarterlyNetRmbB: 0.0,
-    nonGoldDriverNote: '聚焦斐济瓦图科拉金矿技改复苏',
+    nonGoldDriverNote: '斐济瓦图科拉金矿技改爬坡',
     runRate2025MinedTonnes: 1.5,
     target2027MinedTonnes: 2.8,
+    calibrationNote: '历史模型：老矿技改期单位成本波动较大',
   },
   晓程科技: {
     companyGroup: '晓程科技',
     payableRealizationPct: 98.5,
     baseDirectCostRmbG: 286,
-    resourceTaxRoyaltyPct: 6.0, // 加纳特许权税
+    resourceTaxRoyaltyPct: 6.0,
     periodAdminFinanceRmbG: 48,
     effectiveTaxPct: 28,
     attributableSharePct: 90,
     baseNonGoldQuarterlyNetRmbB: 0.08,
-    nonGoldDriverNote: '加纳光伏电站发电与电表芯片',
+    nonGoldDriverNote: '加纳光伏发电与电表芯片',
     runRate2025MinedTonnes: 0.95,
     target2027MinedTonnes: 1.4,
+    calibrationNote: '历史模型',
   },
   万国黄金集团: {
     companyGroup: '万国黄金集团',
-    payableRealizationPct: 93.5, // 所罗门金锭 + 浮选金精矿加权
+    payableRealizationPct: 93.5,
     baseDirectCostRmbG: 224,
     resourceTaxRoyaltyPct: 5.5,
     periodAdminFinanceRmbG: 32,
     effectiveTaxPct: 24,
-    attributableSharePct: 74, // 金岭金矿持股 70% + 江西新庄 100% 加权
+    attributableSharePct: 74,
     baseNonGoldQuarterlyNetRmbB: 0.42,
     nonGoldDriverNote: '江西宜丰新庄铜铅锌多金属矿',
     runRate2025MinedTonnes: 4.2,
-    target2027MinedTonnes: 8.5, // 紫金赋能金岭扩建高成长
+    target2027MinedTonnes: 8.5,
+    calibrationNote: '历史模型：金岭矿 70% 权益加权',
   },
   潼关黄金: {
     companyGroup: '潼关黄金',
-    payableRealizationPct: 93.0, // 高品位金精矿销售为主
+    payableRealizationPct: 93.0,
     baseDirectCostRmbG: 218,
     resourceTaxRoyaltyPct: 4.3,
     periodAdminFinanceRmbG: 34,
     effectiveTaxPct: 22,
     attributableSharePct: 92,
     baseNonGoldQuarterlyNetRmbB: 0.02,
-    nonGoldDriverNote: '纯高品位脉金采选',
+    nonGoldDriverNote: '脉金采选',
     runRate2025MinedTonnes: 2.8,
     target2027MinedTonnes: 3.8,
+    calibrationNote: '历史模型',
   },
   集海资源: {
     companyGroup: '集海资源',
@@ -247,154 +270,174 @@ export const AH_GOLD_CALIBRATIONS: Record<string, AhCompanyEarningsCalibration> 
     resourceTaxRoyaltyPct: 4.2,
     periodAdminFinanceRmbG: 28,
     effectiveTaxPct: 25,
-    attributableSharePct: 75, // 烟台宋家沟金矿持股 75% (烟台国资 25%)
+    attributableSharePct: 75,
     baseNonGoldQuarterlyNetRmbB: 0.0,
-    nonGoldDriverNote: '100% 胶东宋家沟纯金采选',
+    nonGoldDriverNote: '烟台宋家沟金矿（75% 权益）',
     runRate2025MinedTonnes: 1.2,
     target2027MinedTonnes: 1.6,
+    calibrationNote: '历史模型',
   },
   玉龙股份: {
     companyGroup: '玉龙股份',
-    payableRealizationPct: 99.0, // 澳洲帕金戈直产合质金
+    payableRealizationPct: 99.0,
     baseDirectCostRmbG: 256,
-    resourceTaxRoyaltyPct: 5.0, // 昆士兰州矿产特许权税
+    resourceTaxRoyaltyPct: 5.0,
     periodAdminFinanceRmbG: 40,
-    effectiveTaxPct: 30, // 澳大利亚 30% 企业所得税率
+    effectiveTaxPct: 30,
     attributableSharePct: 100,
     baseNonGoldQuarterlyNetRmbB: 0.04,
-    nonGoldDriverNote: '澳洲帕金戈高品位地下纯金矿',
+    nonGoldDriverNote: '澳洲帕金戈金矿（历史资产档案）',
     runRate2025MinedTonnes: 3.1,
     target2027MinedTonnes: 3.5,
+    calibrationNote: '已公告终止上市：仅保留历史资产盈利敏感性测算，禁止输出当期市值与 PE 估值',
   },
   鹏欣资源: {
     companyGroup: '鹏欣资源',
     payableRealizationPct: 98.5,
-    baseDirectCostRmbG: 312, // 南非深井复产爬坡初期单位固定成本高
+    baseDirectCostRmbG: 312,
     resourceTaxRoyaltyPct: 4.5,
     periodAdminFinanceRmbG: 56,
     effectiveTaxPct: 27,
-    attributableSharePct: 74, // 南非 CAPM 奥尼金矿持股 74%
+    attributableSharePct: 74,
     baseNonGoldQuarterlyNetRmbB: 0.25,
     nonGoldDriverNote: '刚果(金)希图鲁湿法阴极铜与硫酸',
     runRate2025MinedTonnes: 1.8,
     target2027MinedTonnes: 3.6,
+    calibrationNote: '历史模型',
   },
   华钰矿业: {
     companyGroup: '华钰矿业',
-    payableRealizationPct: 89.5, // 金锑精矿及合质金综合计价
+    payableRealizationPct: 89.5,
     baseDirectCostRmbG: 210,
     resourceTaxRoyaltyPct: 5.0,
     periodAdminFinanceRmbG: 35,
-    effectiveTaxPct: 18, // 西藏 15% 优惠税率与塔吉克斯坦加权
-    attributableSharePct: 55, // 主力产金矿塔铝金业持股 50%！极其关键的归母折算细节
-    baseNonGoldQuarterlyNetRmbB: 0.95, // 塔铝伴生锑 + 西藏扎西康铅锌锑精矿高景气
-    nonGoldDriverNote: '塔吉克斯坦与西藏高景气锑铅锌银精矿',
+    effectiveTaxPct: 18,
+    attributableSharePct: 55,
+    baseNonGoldQuarterlyNetRmbB: 0.95,
+    nonGoldDriverNote: '塔吉克斯坦与西藏锑铅锌银精矿',
     runRate2025MinedTonnes: 2.2,
     target2027MinedTonnes: 4.2,
+    calibrationNote: '历史模型：塔铝金业持股 50% 归母折算',
   },
 };
 
 export interface AhEarningsGlobalInputs {
-  /** Current quarter average SGE Au99.99 gold price (RMB/g) */
   quarterGoldRmbG: number;
-  /** Comparison benchmark gold price (last quarter or YoY quarter, RMB/g) */
   benchmarkGoldRmbG: number;
-  /** Share of full-year mined gold output produced in this quarter (%, default 25%) */
   quarterVolumeWeightPct: number;
-  /** Direct mining cost inflation adjustment vs 2024A baseline (%) */
   costInflationPct: number;
-  /** Non-gold co-product (copper / antimony / silver / lead-zinc) profit multiplier (e.g. 1.0) */
   nonGoldMultiplier: number;
-  /** Use 2025E run-rate output instead of 2024A historical output */
   use2025RunRate: boolean;
 }
 
+export interface AhProfitBridgeReconciliation {
+  consolidatedGoldPreTaxRmbB: number;
+  incomeTaxRmbB: number;
+  minorityInterestRmbB: number;
+  attributableGoldNetRmbB: number;
+  nonGoldNetRmbB: number;
+  hedgingAdjustmentNote: string;
+  oneOffUnmodeledNote: string;
+}
+
 export interface AhCompanyEarningsRow {
+  companyId: string;
   profile: CompanyProfile;
   cal: AhCompanyEarningsCalibration;
   quote: EquityQuoteSnapshot | null;
-  fxUsdCny: number;
-  /** Total equity market cap in RMB 亿元 */
-  marketCapRmbB: number;
-  /** Gold-segment stripped market cap in RMB 亿元 (MarketCap * minedGoldPct) */
-  goldMarketCapRmbB: number;
-  /** Annual consolidated mined gold (tonnes) */
+  listingStatus: SecurityState;
+  quality: Quality;
+  /** True only when live/valid market cap permits PE & per-tonne-cap valuation */
+  canValue: boolean;
+  /** True even when delisted/unquoted so asset-level earnings sensitivity stays inspectable */
+  canForecastEarnings: boolean;
+  modelScopeLabel: string;
+  forecastGeneratedAt: string;
+  fxUsdCny: number | null;
+  /** Total equity market cap in RMB 亿元 (null when excluded/unquoted — NO 1,500M fallback!) */
+  marketCapRmbB: number | null;
+  goldMarketCapRmbB: number | null;
   annualConsolGoldTonnes: number;
-  /** Annual attributable parent mined gold (tonnes) */
   annualAttrGoldTonnes: number;
-  /** Attributable gold reserves (tonnes) */
   attrReservesTonnes: number;
-  /** Current quarter attributable mined gold (tonnes) */
   quarterAttrGoldTonnes: number;
-  /** Realized gold selling price after concentrate payable factor (RMB/g) */
   realizedPriceRmbG: number;
-  /** Inflated direct production cost (RMB/g) */
   directCostRmbG: number;
-  /** Ad-valorem resource tax & royalty per gram (RMB/g) */
   resourceTaxRmbG: number;
-  /** All-in pre-tax deduction per gram (direct + resource tax + admin/finance, RMB/g) */
   allInPreTaxCostRmbG: number;
-  /** Pre-tax profit per gram (RMB/g) */
   preTaxProfitRmbG: number;
-  /** After-tax net profit per gram of attributable gold (克金归母净利, RMB/g) */
   netProfitPerGramRmb: number;
-  /** Current quarter attributable gold net profit (RMB 亿元) */
   quarterGoldNetRmbB: number;
-  /** Current quarter non-gold attributable net profit (RMB 亿元) */
   quarterNonGoldNetRmbB: number;
-  /** Current quarter TOTAL attributable net profit (预测单季归母净利, RMB 亿元) */
   quarterTotalNetRmbB: number;
-  /** Benchmark quarter total attributable net profit at benchmarkGoldRmbG (RMB 亿元) */
   benchmarkQuarterNetRmbB: number;
-  /** Quarter profit growth vs benchmark gold price (%) */
   vsBenchmarkGrowthPct: number;
-  /** Annualized total attributable net profit at current quarter gold price (RMB 亿元) */
   annualizedTotalNetRmbB: number;
-  /** Annualized pure gold attributable net profit (RMB 亿元) */
   annualizedGoldNetRmbB: number;
-  /** Dynamic annualized PE (Total Market Cap / Annualized Total Net Profit) */
   dynamicPe: number | null;
-  /** Pure Gold Stripped PE (Gold Market Cap / Annualized Gold Net Profit) */
   pureGoldPe: number | null;
-  /** Gold Market Cap per tonne of annual attributable mined gold (亿元 / 吨金) */
-  goldMcapPerAttrOutputTonRmbB: number;
-  /** Gold Market Cap per 100 tonnes of attributable gold reserves (亿元 / 百吨储量) */
-  goldMcapPer100tReserveRmbB: number;
-  /** Annualized attributable net profit increment for every +10 RMB/g gold price rise (亿元) */
+  goldMcapPerAttrOutputTonRmbB: number | null;
+  goldMcapPer100tReserveRmbB: number | null;
   deltaNetPer10RmbG_B: number;
-  /** Earnings elasticity (% annualized net profit uplift) per +10 RMB/g gold rise */
   profitElasticityPer10RmbGPct: number;
-  /** Earnings yield uplift (% of total market cap) per +100 RMB/g gold rise */
-  mcapYieldUpliftPer100RmbGPct: number;
-  /** 2024A -> 2027E 3-year consolidated mined gold CAGR (%) */
+  mcapYieldUpliftPer100RmbGPct: number | null;
   cagr2024To2027Pct: number;
-  /** 2027E forward annualized PE assuming target2027MinedTonnes at current gold price */
   forward2027Pe: number | null;
+  reconciliation: AhProfitBridgeReconciliation;
 }
 
 export function computeAhGoldEarningsRows(
-  snapshot: MarketSnapshot,
+  snapshotOrNormalized: MarketSnapshot | NormalizedMarketSnapshot,
   inputs: AhEarningsGlobalInputs,
   customOverrides?: Record<
     string,
     { annualConsolTonnes?: number; directCostRmbG?: number }
   >
 ): AhCompanyEarningsRow[] {
-  const fxUsdCny = snapshot.fx.USDCNY || 6.68;
-  const quoteMap = new Map<string, EquityQuoteSnapshot>(
-    snapshot.equities.map((q) => [q.companyGroup, q])
-  );
+  const normalized: NormalizedMarketSnapshot =
+    'equitiesByGroup' in snapshotOrNormalized
+      ? snapshotOrNormalized
+      : normalizeMarketSnapshot(snapshotOrNormalized);
+
+  const fxUsdCny =
+    typeof normalized.fx.USDCNY === 'number' && normalized.fx.USDCNY > 0
+      ? normalized.fx.USDCNY
+      : null;
+
+  const forecastGeneratedAt = normalized.snapshotAtUtc;
+  const modelScopeLabel = inputs.use2025RunRate
+    ? '历史模型（2025E 运行率情景，未接实时季报）'
+    : '历史模型（2024 年报基线，未接实时季报）';
 
   return CHINA_COMPANY_PROFILES.map((profile) => {
     const cal = AH_GOLD_CALIBRATIONS[profile.companyGroup];
-    const quote = quoteMap.get(profile.companyGroup) ?? null;
+    const evaluated =
+      normalized.equitiesByGroup.get(profile.companyGroup) ??
+      evaluateEquityQuality({
+        companyGroup: profile.companyGroup,
+        rawQuote: null,
+        fxPerUsd: normalized.fx,
+        snapshotAtUtc: normalized.snapshotAtUtc,
+        asOfDate: normalized.snapshotDate,
+      });
     const override = customOverrides?.[profile.companyGroup];
 
-    // Convert USD Market Cap ($M) -> RMB 亿元 (1 $M * USDCNY = USDCNY 百万元 = USDCNY / 100 亿元)
-    const marketCapUsdM = quote?.marketCapUsdM ?? 1500;
-    const marketCapRmbB = Number(((marketCapUsdM * fxUsdCny) / 100).toFixed(2));
+    // STRICT M1/M2: Never substitute a fake 1,500M USD market cap when quote is excluded/missing!
+    const canValue =
+      evaluated.quality.eligibility === 'rankable' &&
+      evaluated.marketCapUsdM !== null &&
+      fxUsdCny !== null;
+
+    const marketCapRmbBRaw =
+      canValue && evaluated.marketCapUsdM !== null && fxUsdCny !== null
+        ? usdMillionsToRmbYi(evaluated.marketCapUsdM, fxUsdCny)
+        : null;
+    const marketCapRmbB =
+      marketCapRmbBRaw !== null ? Number(marketCapRmbBRaw.toFixed(2)) : null;
+
     const goldPurity = profile.grossProfitMix.minedGoldPct / 100;
-    const goldMarketCapRmbB = Number((marketCapRmbB * goldPurity).toFixed(2));
+    const goldMarketCapRmbB =
+      marketCapRmbB !== null ? Number((marketCapRmbB * goldPurity).toFixed(2)) : null;
 
     const defaultAnnualTonnes = inputs.use2025RunRate
       ? cal.runRate2025MinedTonnes
@@ -409,6 +452,8 @@ export function computeAhGoldEarningsRows(
     const attrReservesTonnes = Number(
       (profile.annualReportGold.totalReservesTonnes * attrRatio).toFixed(1)
     );
+    const quarterConsolGoldTonnes =
+      annualConsolGoldTonnes * (inputs.quarterVolumeWeightPct / 100);
     const quarterAttrGoldTonnes = Number(
       (annualAttrGoldTonnes * (inputs.quarterVolumeWeightPct / 100)).toFixed(3)
     );
@@ -425,15 +470,21 @@ export function computeAhGoldEarningsRows(
       const preTaxG = realized - allInCost;
       const taxRate = cal.effectiveTaxPct / 100;
       const netPerG = preTaxG > 0 ? preTaxG * (1 - taxRate) : preTaxG;
-      // 1 tonne = 1,000,000 grams; 1 亿元 = 100,000,000 RMB -> Tonnes * (RMB/g) / 100 = 亿元!
-      const qGoldNetB = (quarterAttrGoldTonnes * netPerG) / 100;
-      const annGoldNetB = (annualAttrGoldTonnes * netPerG) / 100;
+      const qConsolPreTaxB = tonnesTimesRmbPerGramToYi(quarterConsolGoldTonnes, preTaxG);
+      const qConsolTaxB = preTaxG > 0 ? qConsolPreTaxB * taxRate : 0;
+      const qConsolNetB = qConsolPreTaxB - qConsolTaxB;
+      const qGoldNetB = tonnesTimesRmbPerGramToYi(quarterAttrGoldTonnes, netPerG);
+      const qMinorityB = qConsolNetB - qGoldNetB;
+      const annGoldNetB = tonnesTimesRmbPerGramToYi(annualAttrGoldTonnes, netPerG);
       return {
         realized,
         resTax,
         allInCost,
         preTaxG,
         netPerG,
+        qConsolPreTaxB,
+        qConsolTaxB,
+        qMinorityB,
         qGoldNetB,
         annGoldNetB,
       };
@@ -470,22 +521,22 @@ export function computeAhGoldEarningsRows(
     );
 
     const dynamicPe =
-      annualizedTotalNetRmbB > 0.2
+      marketCapRmbB !== null && annualizedTotalNetRmbB > 0.2
         ? Number((marketCapRmbB / annualizedTotalNetRmbB).toFixed(1))
         : null;
     const pureGoldPe =
-      annualizedGoldNetRmbB > 0.1
+      goldMarketCapRmbB !== null && annualizedGoldNetRmbB > 0.1
         ? Number((goldMarketCapRmbB / annualizedGoldNetRmbB).toFixed(1))
         : null;
 
     const goldMcapPerAttrOutputTonRmbB =
-      annualAttrGoldTonnes > 0
+      goldMarketCapRmbB !== null && annualAttrGoldTonnes > 0
         ? Number((goldMarketCapRmbB / annualAttrGoldTonnes).toFixed(1))
-        : 0;
+        : null;
     const goldMcapPer100tReserveRmbB =
-      attrReservesTonnes > 0
+      goldMarketCapRmbB !== null && attrReservesTonnes > 0
         ? Number((goldMarketCapRmbB / (attrReservesTonnes / 100)).toFixed(1))
-        : 0;
+        : null;
 
     const deltaNetPer10RmbG_B = Number(
       (plus10.annGoldNetB - cur.annGoldNetB).toFixed(2)
@@ -497,9 +548,9 @@ export function computeAhGoldEarningsRows(
           )
         : 0;
     const mcapYieldUpliftPer100RmbGPct =
-      marketCapRmbB > 0
+      marketCapRmbB !== null && marketCapRmbB > 0
         ? Number((((deltaNetPer10RmbG_B * 10) / marketCapRmbB) * 100).toFixed(2))
-        : 0;
+        : null;
 
     const base2024 = profile.annualReportGold.corpMinedGoldTonnes;
     const cagr2024To2027Pct =
@@ -514,16 +565,23 @@ export function computeAhGoldEarningsRows(
 
     const attr2027Tonnes = cal.target2027MinedTonnes * attrRatio;
     const ann2027TotalNetB =
-      (attr2027Tonnes * cur.netPerG) / 100 + quarterNonGoldNetRmbB * 4;
+      tonnesTimesRmbPerGramToYi(attr2027Tonnes, cur.netPerG) + quarterNonGoldNetRmbB * 4;
     const forward2027Pe =
-      ann2027TotalNetB > 0.2
+      marketCapRmbB !== null && ann2027TotalNetB > 0.2
         ? Number((marketCapRmbB / ann2027TotalNetB).toFixed(1))
         : null;
 
     return {
+      companyId: evaluated.companyId,
       profile,
       cal,
-      quote,
+      quote: evaluated.rawQuote,
+      listingStatus: evaluated.listingState,
+      quality: evaluated.quality,
+      canValue,
+      canForecastEarnings: true,
+      modelScopeLabel,
+      forecastGeneratedAt,
       fxUsdCny,
       marketCapRmbB,
       goldMarketCapRmbB,
@@ -553,6 +611,15 @@ export function computeAhGoldEarningsRows(
       mcapYieldUpliftPer100RmbGPct,
       cagr2024To2027Pct,
       forward2027Pe,
+      reconciliation: {
+        consolidatedGoldPreTaxRmbB: Number(cur.qConsolPreTaxB.toFixed(2)),
+        incomeTaxRmbB: Number(cur.qConsolTaxB.toFixed(2)),
+        minorityInterestRmbB: Number(cur.qMinorityB.toFixed(2)),
+        attributableGoldNetRmbB: Number(cur.qGoldNetB.toFixed(2)),
+        nonGoldNetRmbB: quarterNonGoldNetRmbB,
+        hedgingAdjustmentNote: '套期保值公允价值变动未纳入线性克金测算（待核季报附注）',
+        oneOffUnmodeledNote: '减值、汇兑损益与一次性非经常性项目未纳入（单列待核）',
+      },
     };
   });
 }

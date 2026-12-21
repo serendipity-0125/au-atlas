@@ -146,7 +146,7 @@ export function CopperDisruptionPage({
   };
 
   return (
-    <main className="fixed top-12 right-0 bottom-0 left-0 z-20 overflow-y-auto bg-[var(--bg-paper)] px-6 py-6 text-[var(--ink-primary)]">
+    <main className="min-h-[calc(100vh-88px)] bg-[var(--atlas-paper)] px-[clamp(16px,4vw,64px)] py-6 text-[var(--atlas-text)]">
       <div className="mx-auto max-w-[1220px] space-y-6">
         {/* Header */}
         <header className="border-b-2 border-[var(--ink-primary)] pb-4">

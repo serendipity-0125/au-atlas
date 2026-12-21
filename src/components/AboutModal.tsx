@@ -1,4 +1,8 @@
-import { GOLD_MINES } from '../data/goldMines';
+import { GOLD_MINES, hasCostSample, isPositive } from '../data/goldMines';
+import { COPPER_MINES } from '../data/copperMines';
+import { COMPANY_PROFILES } from '../data/companyProfiles';
+import { COPPER_COMPANY_PROFILES } from '../data/copperCompanies';
+
 interface AboutModalProps {
   open: boolean;
   onClose: () => void;
@@ -7,100 +11,125 @@ interface AboutModalProps {
 export function AboutModal({ open, onClose }: AboutModalProps) {
   if (!open) return null;
 
+  const goldWithOutput = GOLD_MINES.filter((m) => isPositive(m.outputTonnes)).length;
+  const goldWithCost = GOLD_MINES.filter(hasCostSample).length;
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A1A18]/45 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#112e34]/45 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="数据来源与方法说明"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-xl border border-[var(--ink-primary)] bg-[var(--bg-surface)]"
+        className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto border-2 border-[var(--atlas-ink)] bg-[var(--atlas-paper)] text-[var(--atlas-text)]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Masthead */}
-        <div className="flex items-start justify-between border-b border-[var(--border-strong)] bg-[var(--bg-paper)] px-6 py-4">
+        <div className="flex items-start justify-between border-b border-[var(--atlas-line)] bg-[var(--atlas-ink)] px-6 py-4 text-white">
           <div>
-            <div className="font-mono-num text-[10px] font-semibold tracking-widest text-[var(--mineral-gold)] uppercase">
-              AU·ATLAS &amp; CU·ATLAS / RESEARCH TERMINAL SPECIFICATION
+            <div className="font-mono-num text-[11px] text-[#dfbe85]">
+              AU·ATLAS &amp; CU·ATLAS / 数据来源与方法边界
             </div>
-            <h2 className="font-serif-editorial mt-1 text-lg font-bold text-[var(--ink-primary)]">
-              侯锦炜 · 有色金属空间与定量投研终端
+            <h2 className="font-serif-editorial mt-1 text-lg font-bold">
+              有色金属矿山与估值研究工作台说明
             </h2>
-            <p className="mt-0.5 text-[11px] text-[var(--ink-secondary)]">
-              Non-Ferrous Metals Research · Geospatial Asset Intelligence &amp; Buy-Side Valuation
-            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="font-mono-num text-xs text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+            className="min-h-[32px] border border-white/30 px-2.5 font-mono-num text-xs text-white hover:bg-white hover:text-[var(--atlas-ink)]"
           >
-            [×]
+            关闭
           </button>
         </div>
 
-        {/* Body */}
-        <div className="divide-y divide-[var(--border-hairline)] px-6 text-xs leading-relaxed text-[var(--ink-secondary)]">
+        <div className="divide-y divide-[var(--atlas-line)] px-6 text-[13px] leading-relaxed">
           <div className="py-4">
-            <h3 className="text-[11px] font-bold tracking-wide text-[var(--ink-primary)]">
-              研究定位
-            </h3>
-            <p className="mt-1.5">
-              本终端面向有色金属买方/卖方研究员与矿业投资者，将全球及中国上市黄金（Au）与铜（Cu）矿企的
-              <strong className="font-semibold text-[var(--ink-primary)]">
-                矿山空间分布、成矿省地质边界、分部毛利纯度剥离（SOTP 隐含金属价格反推）、动态累计成本曲线（C1 / AISC）、矿山级边际供给冲击瀑布图与冶炼加工费博弈沙盘
-              </strong>
-              统一整合在同一机构级编辑式研究终端中。
-            </p>
+            <h3 className="font-bold text-[var(--atlas-text)]">样本口径与实时统计</h3>
+            <ul className="mt-2 space-y-1 text-xs text-[var(--atlas-muted)]">
+              <li>
+                黄金矿山库：共 {GOLD_MINES.length} 条记录（含在产、建设、勘探及历史矿区），其中具备正产量记录 {goldWithOutput} 条、具备成本样本 {goldWithCost} 条；覆盖 {COMPANY_PROFILES.length} 家公司主体（退市与非上市主体在估值横评中按规则隔离）。
+              </li>
+              <li>
+                铜矿山库：共 {COPPER_MINES.length} 条记录，覆盖 {COPPER_COMPANY_PROFILES.length} 家公司主体。
+              </li>
+              <li>
+                行情与价格代理：外盘黄金/铜基准取自公开免费期货代理（Yahoo `GC=F` / `HG=F`），非伦敦金现货（LBMA）或 LME 官方现货价；未接入独立境内沪铜报价时不自动反推盈亏。
+              </li>
+              <li>
+                估值方法：隐含长期金属价采用稳态年金现金流反推，按自产金属毛利占比分摊企业价值（毛利占比分摊估算，非严格分部 NAV SOTP）。相对基准偏离同时受产量、成本、寿命与业务分摊影响，不能直接换算为股价涨幅，不构成任何投资建议。
+              </li>
+            </ul>
           </div>
 
-          <div className="grid grid-cols-1 gap-5 py-4 sm:grid-cols-2">
-            <div>
-              <div className="font-mono-num text-[10.5px] font-bold tracking-wide text-[var(--mineral-gold)]">
-                01 / AU·ATLAS 黄金板块
-              </div>
-              <ul className="mt-2 space-y-1 text-[11.5px] text-[var(--ink-secondary)]">
-                <li>{GOLD_MINES.length} 条金矿与矿权记录 + 9 大成矿省图层</li>
-                <li>39 家中外金企库 + SOTP 隐含金价四象限矩阵</li>
-                <li>20 家 A/H 金企季报前瞻、克金净利与吨金市值选股器</li>
-                <li>22 项边际供给冲击瀑布图 + 6 幅产业链全解图</li>
-              </ul>
-            </div>
-
-            <div>
-              <div className="font-mono-num text-[10.5px] font-bold tracking-wide text-[var(--copper-green)]">
-                02 / CU·ATLAS 铜矿板块
-              </div>
-              <ul className="mt-2 space-y-1 text-[11.5px] text-[var(--ink-secondary)]">
-                <li>65 座境内外主力铜矿 + 6 大斑岩/层控铜带图层</li>
-                <li>28 家中外铜企库 + SOTP 隐含铜价与动态 C1 曲线</li>
-                <li>24 项供给黑天鹅台账 + 火法 TC/RC 与硫酸利润沙盘</li>
-              </ul>
-            </div>
+          <div className="py-4">
+            <h3 className="font-bold text-[var(--atlas-text)]">公开核验参考入口</h3>
+            <ul className="mt-2 space-y-1.5 text-xs">
+              <li>
+                <a
+                  href="https://www.sse.com.cn/assortment/stock/list/info/announcement/index.shtml?productId=601028"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[var(--atlas-focus)] underline"
+                >
+                  上海证券交易所 601028 公告索引（玉龙股份终止上市公告）↗
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://www.zijinmining.com/upload/file/2025/04/25/82a3a18e2e544232ae7fbe2825fa9308.pdf#page=38"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[var(--atlas-focus)] underline"
+                >
+                  紫金矿业 2024 年年度报告（印刷页 36，矿产金 72,938 千克）↗
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://www.gold.org/sites/default/files/downloads/2018-11/2018-updated-guidance-note.pdf"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[var(--atlas-focus)] underline"
+                >
+                  世界黄金协会 WGC AISC / AIC 核算指引（2018 修订版）↗
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://crirsco.com/wp-content/uploads/2024/04/crirsco_template_v2.pdf"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[var(--atlas-focus)] underline"
+                >
+                  CRIRSCO 矿产资源量与储量国际报告模板（v2）↗
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://www.cmegroup.com/market-regulation/files/gold-futures-and-options-fact-card.pdf"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[var(--atlas-focus)] underline"
+                >
+                  CME COMEX 黄金期货合约规范说明（GC）↗
+                </a>
+              </li>
+            </ul>
           </div>
 
-          <div className="py-3.5 text-[10.5px] text-[var(--ink-muted)]">
-            金矿图层覆盖在产、建设、勘探及历史矿区，部分坐标为矿区附近示意点。单矿数据缺失以 — 表示，产量加权成本仅覆盖同时具备产量和成本的样本。市值与商品基准报价由每日自动化数据管线同步更新，仅供学术与投研方法论交流，不构成任何投资建议。
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-[11px]">
-            <div className="flex items-center gap-4">
-              <a
-                href="https://github.com/serendipity-0125/au-atlas"
-                target="_blank"
-                rel="noreferrer"
-                className="font-mono-num font-semibold text-[var(--ink-primary)] underline underline-offset-4 hover:text-[var(--mineral-gold)]"
-              >
-                GitHub: serendipity-0125/au-atlas
-              </a>
-              <a
-                href="mailto:2063377288@qq.com"
-                className="font-semibold text-[var(--ink-primary)] underline underline-offset-4 hover:text-[var(--mineral-gold)]"
-              >
-                邮件联系
-              </a>
-            </div>
-            <span className="font-mono-num text-[10px] text-[var(--ink-muted)]">
-              WGS84 · MapLibre GL · Automated Daily Sync
+          <div className="flex flex-wrap items-center justify-between gap-2 py-3.5 text-xs text-[var(--atlas-muted)]">
+            <a
+              href="https://github.com/serendipity-0125/au-atlas"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-mono-num font-semibold text-[var(--atlas-focus)] underline"
+            >
+              源代码：github.com/serendipity-0125/au-atlas
+            </a>
+            <span className="font-mono-num">
+              底图署名：Esri, Maxar, USGS, NOAA · MapLibre GL
             </span>
           </div>
         </div>

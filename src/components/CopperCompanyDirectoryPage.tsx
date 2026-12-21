@@ -142,7 +142,7 @@ export function CopperCompanyDirectoryPage({
       : '—';
 
   return (
-    <main className="fixed top-12 right-0 bottom-0 left-0 z-20 flex overflow-hidden bg-[var(--bg-paper)] text-[var(--ink-primary)]">
+    <main className="mx-auto flex min-h-[calc(100vh-88px)] max-w-[1540px] flex-col bg-[var(--atlas-paper)] text-[var(--atlas-text)] lg:flex-row">
       {/* Left Terminal Company Index */}
       <aside className="flex w-[336px] shrink-0 flex-col border-r border-[var(--border-strong)] bg-[var(--bg-surface)]">
         <div className="border-b border-[var(--border-strong)] bg-[var(--bg-paper)] px-3.5 py-2.5">

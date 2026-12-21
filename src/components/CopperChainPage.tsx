@@ -133,7 +133,7 @@ export function CopperChainPage({
     COPPER_CHAIN_STAGES[0];
 
   return (
-    <main className="fixed top-12 right-0 bottom-0 left-0 z-20 overflow-y-auto bg-[var(--bg-paper)] px-6 py-7 text-[var(--ink-primary)]">
+    <main className="min-h-[calc(100vh-88px)] bg-[var(--atlas-paper)] px-[clamp(16px,4vw,64px)] py-7 text-[var(--atlas-text)]">
       <div className="mx-auto max-w-[1180px] space-y-8 pb-12">
         {/* Editorial Masthead */}
         <header className="border-b-2 border-[var(--ink-primary)] pb-5">

@@ -6,10 +6,21 @@ export interface MacroMonthlyObs {
   breakeven10yPct: number;
   gldPrice: number;
   cnEtf518880: number;
+  /** Point-by-point provenance (P1-4) */
+  goldOrigin?: 'observed_proxy' | 'unverified_legacy';
+  tipsOrigin?: 'observed_fred' | 'fisher_proxy_tnx_minus_bei' | 'unverified_legacy';
+  beiOrigin?: 'observed_fred' | 'interpolated_future_anchor_expost' | 'unverified_legacy';
+  usdOrigin?: 'observed' | 'carried_forward' | 'unverified_legacy';
+  usesFutureAnchor?: boolean;
+  availableAt?: string | null;
 }
 
 export interface CftcCotWeek {
   date: string;
+  /** Tuesday statistical report date */
+  reportDate?: string;
+  /** Friday 15:30 ET public release date */
+  releaseDate?: string;
   mmLongContracts: number;
   mmShortContracts: number;
   mmNetContracts: number;
@@ -36,9 +47,12 @@ export interface RoyaltyPeerQuote {
   ebitdaMarginPct: number;
   employees: number;
   flagshipStreams: string;
-  sharePriceUsd: number;
-  marketCapUsdM: number;
-  evUsdM: number;
+  sharePriceUsd: number | null;
+  marketCapUsdM: number | null;
+  evUsdM: number | null;
+  quoteStatus?: 'observed' | 'cached' | 'missing';
+  observedAtUtc?: string | null;
+  fetchedAtUtc?: string | null;
 }
 
 export interface MacroAlphaPayload {

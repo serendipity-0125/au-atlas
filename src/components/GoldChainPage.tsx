@@ -118,7 +118,7 @@ export function GoldChainPage({ onNavigateToMapWithCompany }: GoldChainPageProps
   const detail = STAGE_DETAILS[activeStage];
 
   return (
-    <div className="fixed top-12 right-0 bottom-0 left-0 overflow-y-auto bg-[var(--bg-paper)]">
+    <div className="min-h-[calc(100vh-88px)] bg-[var(--atlas-paper)]">
       <div className="mx-auto max-w-[1160px] px-6 py-8">
         {/* Editorial Masthead */}
         <header className="border-b-2 border-[var(--ink-primary)] pb-6">

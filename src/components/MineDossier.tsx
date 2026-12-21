@@ -53,7 +53,7 @@ export function MineDossier({
   const enriched = getEnrichedMineSpecs(mine);
 
   return (
-    <aside className="fixed top-12 right-0 bottom-0 z-20 flex w-[360px] max-w-[92vw] flex-col border-l border-[var(--border-strong)] bg-[var(--bg-surface)]">
+    <aside className="absolute top-0 right-0 bottom-0 z-20 flex w-[360px] max-w-[92vw] flex-col border-l border-[var(--border-strong)] bg-[var(--bg-surface)]">
       {/* Editorial Header */}
       <div className="relative border-b border-[var(--border-strong)] bg-[var(--bg-paper)] px-5 pt-4 pb-3">
         <button
@@ -216,15 +216,29 @@ export function MineDossier({
                     </td>
                   </tr>
                   <tr>
-                    <td className="py-1.5 text-[var(--ink-muted)]">总资源量 (M+I+I)</td>
+                    <td className="py-1.5 text-[var(--ink-muted)]">披露资源量 (M+I+I)</td>
                     <td className="py-1.5 text-right font-mono-num text-[var(--ink-secondary)]">
-                      {enriched.estimatedResourcesTonnes === null ? '未披露' :
-                        `${mine.resourcesTonnes == null ? '估算约 ' : ''}${enriched.estimatedResourcesTonnes.toLocaleString()} t`}
-                      {enriched.reserveToResourcePct !== null && (
+                      {enriched.disclosedResourcesTonnes === null
+                        ? '未披露'
+                        : `${enriched.disclosedResourcesTonnes.toLocaleString()} t`}
+                      {enriched.disclosedReserveToResourcePct !== null && (
                         <span className="text-[10px] text-[var(--ink-muted)]">
-                          {' '}(储量转化率 {enriched.reserveToResourcePct}%)
+                          {' '}(储量占比 {enriched.disclosedReserveToResourcePct}%)
                         </span>
                       )}
+                    </td>
+                  </tr>
+                  {enriched.isResourcesEstimated && enriched.estimatedResourcesTonnes !== null && (
+                    <tr>
+                      <td className="py-1.5 text-[var(--ink-muted)]">比例推算示意</td>
+                      <td className="py-1.5 text-right font-mono-num text-[10.5px] text-[var(--ink-muted)]">
+                        约 {enriched.estimatedResourcesTonnes.toLocaleString()} t（仅示意，不用于排名）
+                      </td>
+                    </tr>
+                  )}
+                  <tr>
+                    <td colSpan={2} className="py-1 text-[10px] leading-snug text-[var(--ink-muted)]">
+                      {enriched.resourceInclusivityNote}
                     </td>
                   </tr>
                   <tr>

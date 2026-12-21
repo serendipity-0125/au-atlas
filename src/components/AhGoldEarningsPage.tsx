@@ -119,7 +119,7 @@ export function AhGoldEarningsPage({
         case 'yoyDesc':
           return b.vsBenchmarkGrowthPct - a.vsBenchmarkGrowthPct;
         case 'mcapDesc':
-          return b.marketCapRmbB - a.marketCapRmbB;
+          return (b.marketCapRmbB ?? -1) - (a.marketCapRmbB ?? -1);
       }
     });
   }, [scopedRows, previewSort]);
@@ -129,13 +129,18 @@ export function AhGoldEarningsPage({
       switch (unitSort) {
         case 'mcapPerTonAsc':
           return (
-            a.goldMcapPerAttrOutputTonRmbB - b.goldMcapPerAttrOutputTonRmbB
+            (a.goldMcapPerAttrOutputTonRmbB ?? Number.MAX_SAFE_INTEGER) -
+            (b.goldMcapPerAttrOutputTonRmbB ?? Number.MAX_SAFE_INTEGER)
           );
         case 'mcapPerResAsc':
-          return a.goldMcapPer100tReserveRmbB - b.goldMcapPer100tReserveRmbB;
+          return (
+            (a.goldMcapPer100tReserveRmbB ?? Number.MAX_SAFE_INTEGER) -
+            (b.goldMcapPer100tReserveRmbB ?? Number.MAX_SAFE_INTEGER)
+          );
         case 'yieldUpliftDesc':
           return (
-            b.mcapYieldUpliftPer100RmbGPct - a.mcapYieldUpliftPer100RmbGPct
+            (b.mcapYieldUpliftPer100RmbGPct ?? -1) -
+            (a.mcapYieldUpliftPer100RmbGPct ?? -1)
           );
         case 'elasticityDesc':
           return (
@@ -251,7 +256,7 @@ export function AhGoldEarningsPage({
       className={
         embedded
           ? 'pt-5 text-[var(--ink-primary)]'
-          : 'fixed top-12 right-0 bottom-0 left-0 z-20 overflow-y-auto bg-[var(--bg-paper)] text-[var(--ink-primary)]'
+          : 'min-h-[calc(100vh-88px)] bg-[var(--atlas-paper)] text-[var(--atlas-text)]'
       }
     >
       {/* Sub-Navigation & Live SGE Anchor Bar */}
@@ -704,7 +709,7 @@ export function AhGoldEarningsPage({
                             </span>
                           </td>
                           <td className="px-2 py-2 text-right font-mono-num">
-                            {r.marketCapRmbB.toFixed(0)}
+                            {r.marketCapRmbB !== null ? r.marketCapRmbB.toFixed(0) : '已隔离'}
                           </td>
                           <td className="px-2 py-2 text-right font-mono-num text-[11px]">
                             {r.annualConsolGoldTonnes.toFixed(1)} /{' '}
@@ -902,19 +907,23 @@ export function AhGoldEarningsPage({
                             </span>
                           </td>
                           <td className="px-2 py-2 text-right font-mono-num">
-                            {r.marketCapRmbB.toFixed(0)}
+                            {r.marketCapRmbB !== null ? r.marketCapRmbB.toFixed(0) : '已隔离'}
                           </td>
                           <td className="px-2 py-2 text-right font-mono-num">
                             {r.profile.grossProfitMix.minedGoldPct}%
                           </td>
                           <td className="px-2 py-2 text-right font-mono-num font-semibold">
-                            {r.goldMarketCapRmbB.toFixed(0)}
+                            {r.goldMarketCapRmbB !== null ? r.goldMarketCapRmbB.toFixed(0) : '—'}
                           </td>
                           <td className="px-2 py-2 text-right font-mono-num font-bold text-[var(--copper-green)]">
-                            {r.goldMcapPerAttrOutputTonRmbB.toFixed(1)}
+                            {r.goldMcapPerAttrOutputTonRmbB !== null
+                              ? r.goldMcapPerAttrOutputTonRmbB.toFixed(1)
+                              : '—'}
                           </td>
                           <td className="px-2 py-2 text-right font-mono-num">
-                            {r.goldMcapPer100tReserveRmbB.toFixed(1)}
+                            {r.goldMcapPer100tReserveRmbB !== null
+                              ? r.goldMcapPer100tReserveRmbB.toFixed(1)
+                              : '—'}
                           </td>
                           <td className="px-2 py-2 text-right font-mono-num font-semibold">
                             ¥{r.netProfitPerGramRmb}/g
@@ -926,7 +935,9 @@ export function AhGoldEarningsPage({
                             +{r.profitElasticityPer10RmbGPct.toFixed(2)}%
                           </td>
                           <td className="py-2 pl-2 text-right font-mono-num font-bold text-[var(--copper-green)]">
-                            +{r.mcapYieldUpliftPer100RmbGPct.toFixed(2)}%
+                            {r.mcapYieldUpliftPer100RmbGPct !== null
+                              ? `+${r.mcapYieldUpliftPer100RmbGPct.toFixed(2)}%`
+                              : '—'}
                           </td>
                         </tr>
                       );
@@ -1385,14 +1396,19 @@ function UnitMcapScatterSvg({
   const pw = W - padL - padR;
   const ph = H - padT - padB;
 
-  const xVals = rows.map((r) => Math.min(130, r.goldMcapPerAttrOutputTonRmbB));
+  const chartRows = rows.filter(
+    (r) =>
+      r.goldMcapPerAttrOutputTonRmbB !== null &&
+      (yMode === 'gramProfit' || r.mcapYieldUpliftPer100RmbGPct !== null)
+  );
+  const xVals = chartRows.map((r) => Math.min(130, r.goldMcapPerAttrOutputTonRmbB!));
   const maxX = Math.max(60, Math.ceil(Math.max(...xVals, 50) / 10) * 10);
   const minX = 0;
 
-  const yVals = rows.map((r) =>
+  const yVals = chartRows.map((r) =>
     yMode === 'gramProfit'
       ? r.netProfitPerGramRmb
-      : r.mcapYieldUpliftPer100RmbGPct
+      : (r.mcapYieldUpliftPer100RmbGPct ?? 0)
   );
   const minY = yMode === 'gramProfit' ? Math.min(120, ...yVals) - 20 : 0;
   const maxY =
@@ -1517,12 +1533,12 @@ function UnitMcapScatterSvg({
           strokeWidth="1"
         />
 
-        {rows.map((r) => {
-          const cx = xOf(r.goldMcapPerAttrOutputTonRmbB);
+        {chartRows.map((r) => {
+          const cx = xOf(r.goldMcapPerAttrOutputTonRmbB!);
           const cy = yOf(
             yMode === 'gramProfit'
               ? r.netProfitPerGramRmb
-              : r.mcapYieldUpliftPer100RmbGPct
+              : (r.mcapYieldUpliftPer100RmbGPct ?? 0)
           );
           const rad = Math.max(
             5,

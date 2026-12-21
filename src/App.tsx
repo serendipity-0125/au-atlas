@@ -1,7 +1,6 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CAMERA_PRESETS,
-  COMPANY_GROUPS,
   getCostTier,
   getMineStatusColor,
   isFlagshipMine,
@@ -9,7 +8,6 @@ import {
   GOLD_MINES,
 } from './data/goldMines';
 import { COPPER_MINES } from './data/copperMines';
-import { COPPER_COMPANY_PROFILES } from './data/copperCompanies';
 import type { CopperMine, CopperThematicLayer } from './types/copper';
 import type {
   CostTier,
@@ -25,17 +23,25 @@ import type {
 } from './types/mine';
 import { useMarketSnapshot } from './hooks/useMarketSnapshot';
 import { useMacroAlpha } from './hooks/useMacroAlpha';
-import { MineMap } from './components/MineMap';
 import {
-  TopBar,
-  type ActiveCommodity,
-  type ActivePage,
-} from './components/TopBar';
+  parseAtlasHash,
+  serializeAtlasHash,
+  type GaPolicyParam,
+  type RefModeParam,
+  type RouteCommodity,
+  type RoutePage,
+  type WaccModeParam,
+} from './utils/hashRouter';
+import { MineMap, type SavedMapCamera } from './components/MineMap';
+import { MapErrorBoundary } from './components/MapErrorBoundary';
+import { TopBar } from './components/TopBar';
 import { Sidebar, type SortKey } from './components/Sidebar';
 import { MineDossier } from './components/MineDossier';
 import { AboutModal } from './components/AboutModal';
+import type { ValuationSubTab } from './components/ValuationToolkitPage';
+import type { ViewMode } from './components/valuation/ResearchToolbar';
 
-// Route-Level Code Splitting for Non-Initial Heavy Workbenches
+// Route-Level Code Splitting
 const CompanyDirectoryPage = lazy(() =>
   import('./components/CompanyDirectoryPage').then((m) => ({
     default: m.CompanyDirectoryPage,
@@ -89,30 +95,177 @@ const CopperChainPage = lazy(() =>
 
 function WorkspaceFallback() {
   return (
-    <div className="fixed top-12 right-0 bottom-0 left-0 z-20 flex items-center justify-center bg-[var(--bg-paper)] font-mono-num text-xs text-[var(--ink-muted)]">
+    <div className="flex min-h-[60vh] items-center justify-center bg-[var(--atlas-paper)] font-mono-num text-xs text-[var(--atlas-muted)]">
       正在载入研究工作台模块...
     </div>
   );
 }
 
 export default function App() {
-  const { snapshot } = useMarketSnapshot();
-  const { macroData } = useMacroAlpha();
+  const {
+    status: snapshotStatus,
+    snapshot,
+    normalized,
+    errorMessage: snapshotError,
+    retry: retrySnapshot,
+    isDemoMode,
+    enterDemoMode,
+    exitDemoMode,
+  } = useMarketSnapshot();
+  const {
+    macroData,
+    status: macroStatus,
+    errorMessage: macroError,
+    retry: retryMacro,
+  } = useMacroAlpha();
 
-  const [activeCommodity, setActiveCommodity] =
-    useState<ActiveCommodity>('Au');
-  const [activePage, setActivePage] = useState<ActivePage>('map');
+  // Initialize from URL hash (defaults to Au / valuation "公司比较")
+  const initialHash = useMemo(
+    () =>
+      parseAtlasHash(typeof window !== 'undefined' ? window.location.hash : ''),
+    []
+  );
 
-  // Shared Map Controls
+  const [activeCommodity, setActiveCommodity] = useState<RouteCommodity>(
+    initialHash.commodity
+  );
+  const [activePage, setActivePage] = useState<RoutePage>(initialHash.page);
+  const [toolsSubTab, setToolsSubTab] = useState<'chain' | 'macro'>(
+    initialHash.page === 'macro' ? 'macro' : 'chain'
+  );
+  const [commoditySwitchNotice, setCommoditySwitchNotice] = useState<string | null>(
+    null
+  );
+
+  // Route-restored valuation parameters (including gaPolicy, refMode & samples!)
+  const [routeValuationParams, setRouteValuationParams] = useState<{
+    subtab: ValuationSubTab;
+    issuer: string | null;
+    mode: WaccModeParam | null;
+    ga: number | null;
+    gaPolicy: GaPolicyParam | null;
+    ref: number | null;
+    refMode: RefModeParam | null;
+    view: ViewMode | null;
+    samples: boolean | null;
+    snap: string | null;
+    routeNonce: number;
+  }>({
+    subtab: (initialHash.subtab as ValuationSubTab) || 'valuation',
+    issuer: initialHash.issuer,
+    mode: initialHash.mode,
+    ga: initialHash.ga,
+    gaPolicy: initialHash.gaPolicy,
+    ref: initialHash.ref,
+    refMode: initialHash.refMode,
+    view: initialHash.view,
+    samples: initialHash.samples,
+    snap: initialHash.snap,
+    routeNonce: 0,
+  });
+
+  // Listen to browser Back / Forward hash changes
+  useEffect(() => {
+    const onHashChange = () => {
+      const parsed = parseAtlasHash(window.location.hash);
+      setActiveCommodity(parsed.commodity);
+      setActivePage(parsed.page);
+      if (parsed.page === 'macro') setToolsSubTab('macro');
+      if (parsed.page === 'chain') setToolsSubTab('chain');
+      setRouteValuationParams((prev) => ({
+        subtab: (parsed.subtab as ValuationSubTab) || 'valuation',
+        issuer: parsed.issuer,
+        mode: parsed.mode,
+        ga: parsed.ga,
+        gaPolicy: parsed.gaPolicy,
+        ref: parsed.ref,
+        refMode: parsed.refMode,
+        view: parsed.view,
+        samples: parsed.samples,
+        snap: parsed.snap,
+        routeNonce: prev.routeNonce + 1,
+      }));
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const pushRouteHash = useCallback(
+    (
+      commodity: RouteCommodity,
+      page: RoutePage,
+      extra?: {
+        subtab?: string | null;
+        issuer?: string | null;
+        mode?: WaccModeParam | null;
+        ga?: number | null;
+        gaPolicy?: GaPolicyParam | null;
+        ref?: number | null;
+        refMode?: RefModeParam | null;
+        view?: ViewMode | null;
+        samples?: boolean | null;
+        pushHistory?: boolean;
+      }
+    ) => {
+      const nextHash = serializeAtlasHash({
+        commodity,
+        page,
+        ...extra,
+      });
+      if (typeof window !== 'undefined' && window.location.hash !== nextHash) {
+        if (extra?.pushHistory) {
+          window.history.pushState(null, '', nextHash);
+        } else {
+          window.history.replaceState(null, '', nextHash);
+        }
+      }
+    },
+    []
+  );
+
+  const navigateTo = useCallback(
+    (commodity: RouteCommodity, page: RoutePage) => {
+      setActiveCommodity(commodity);
+      setActivePage(page);
+      const nextHash = serializeAtlasHash({ commodity, page });
+      if (typeof window !== 'undefined' && window.location.hash !== nextHash) {
+        window.location.hash = nextHash;
+      }
+    },
+    []
+  );
+
+  const handleSyncValuationParams = useCallback(
+    (params: {
+      subtab?: string | null;
+      issuer?: string | null;
+      mode?: WaccModeParam | null;
+      ga?: number | null;
+      gaPolicy?: GaPolicyParam | null;
+      ref?: number | null;
+      refMode?: RefModeParam | null;
+      view?: ViewMode | null;
+      samples?: boolean | null;
+      pushHistory?: boolean;
+    }) => {
+      if (activeCommodity === 'Au' && activePage === 'valuation') {
+        pushRouteHash('Au', 'valuation', params);
+      }
+    },
+    [activeCommodity, activePage, pushRouteHash]
+  );
+
+  // Shared Map Controls (Default 2D Mercator per M4.4!)
   const [mapMode, setMapMode] = useState<MapMode>('terrain');
-  const [projection, setProjection] = useState<ProjectionMode>('globe');
+  const [projection, setProjection] = useState<ProjectionMode>('mercator');
   const [aboutOpen, setAboutOpen] = useState(false);
+  const savedGoldCameraRef = useRef<SavedMapCamera | null>(null);
 
   // Gold-Specific State
   const [focusedCompanyGroup, setFocusedCompanyGroup] = useState<string | null>(
     '紫金矿业'
   );
-  const [thematicLayer, setThematicLayer] = useState<ThematicLayer>('aisc');
+  const [thematicLayer, setThematicLayer] = useState<ThematicLayer>('status');
   const [showBelts, setShowBelts] = useState<boolean>(true);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -178,9 +331,8 @@ export default function App() {
         return false;
       if (selectedMethod !== 'ALL' && mine.method !== selectedMethod)
         return false;
-      if (selectedRisk !== 'ALL' && mine.jurisdictionRisk !== selectedRisk) {
+      if (selectedRisk !== 'ALL' && mine.jurisdictionRisk !== selectedRisk)
         return false;
-      }
       if (
         selectedCostTier !== 'ALL' &&
         getCostTier(mine.aiscUsdPerOz) !== selectedCostTier
@@ -198,7 +350,10 @@ export default function App() {
     return list.sort((a, b) => {
       if (sortBy === 'output') return (b.outputTonnes ?? -1) - (a.outputTonnes ?? -1);
       if (sortBy === 'aisc') {
-        return (a.aiscUsdPerOz ?? Number.MAX_VALUE) - (b.aiscUsdPerOz ?? Number.MAX_VALUE);
+        return (
+          (a.aiscUsdPerOz ?? Number.MAX_VALUE) -
+          (b.aiscUsdPerOz ?? Number.MAX_VALUE)
+        );
       }
       return (b.reservesTonnes ?? -1) - (a.reservesTonnes ?? -1);
     });
@@ -260,12 +415,11 @@ export default function App() {
   };
 
   const handleNavigateToMapWithCompany = (companyGroup: string) => {
-    setActiveCommodity('Au');
     handleResetFilters();
     setSelectedCompany(companyGroup);
     setSelectedMine(null);
     setSidebarCollapsed(false);
-    setActivePage('map');
+    navigateTo('Au', 'map');
     setFlyToRequest({
       center: [22, 18],
       zoom: 1.75,
@@ -276,16 +430,14 @@ export default function App() {
   };
 
   const handleSelectMineFromDirectory = (mine: GoldMine) => {
-    setActiveCommodity('Au');
     handleResetFilters();
-    setActivePage('map');
+    navigateTo('Au', 'map');
     handleSelectMine(mine);
   };
 
   const handleOpenCompanyProfile = (companyGroup: string) => {
-    setActiveCommodity('Au');
     setFocusedCompanyGroup(companyGroup);
-    setActivePage('companies');
+    navigateTo('Au', 'companies');
   };
 
   // --- Copper Navigation Handlers ---
@@ -302,10 +454,9 @@ export default function App() {
   };
 
   const handleNavigateToCopperMapWithCompany = (companyGroup: string) => {
-    setActiveCommodity('Cu');
     setSelectedCopperCompany(companyGroup);
     setSelectedCopperMine(null);
-    setActivePage('map');
+    navigateTo('Cu', 'map');
     setCopperFlyToRequest({
       center: [15, 8],
       zoom: 1.75,
@@ -316,10 +467,9 @@ export default function App() {
   };
 
   const handleSelectCopperMineFromDirectory = (mine: CopperMine) => {
-    setActiveCommodity('Cu');
     setSelectedCopperCompany('ALL');
     setSelectedCopperMine(mine);
-    setActivePage('map');
+    navigateTo('Cu', 'map');
     setCopperFlyToRequest({
       center: mine.coordinates,
       zoom: mapMode === 'satellite' ? mine.pitZoom : 5.0,
@@ -329,200 +479,348 @@ export default function App() {
   };
 
   const handleOpenCopperCompanyProfile = (companyGroup: string) => {
-    setActiveCommodity('Cu');
     setFocusedCopperCompany(companyGroup);
-    setActivePage('companies');
+    navigateTo('Cu', 'companies');
+  };
+
+  const handleCommodityChange = (nextCommodity: RouteCommodity) => {
+    setCommoditySwitchNotice(null);
+    if (
+      nextCommodity === 'Cu' &&
+      (activePage === 'macro' || (activePage === 'tools' && toolsSubTab === 'macro'))
+    ) {
+      setCommoditySwitchNotice(
+        '铜板块暂未配置独立宏观滤波实验，已自动切换至铜公司比较（未带入黄金参数）。'
+      );
+      setToolsSubTab('chain');
+      navigateTo('Cu', 'valuation');
+      return;
+    }
+    navigateTo(nextCommodity, activePage);
   };
 
   const legendItems =
-    thematicLayer === 'aisc'
+    thematicLayer === 'status'
       ? [
-          { color: '#2F6655', label: 'AISC <$1,000' },
-          { color: '#9A742B', label: '$1,000–$1,300' },
-          { color: '#8F3A2F', label: '>$1,300' },
-          { color: '#9E998E', label: '灰点 = 未披露/暂无产出' },
+          { color: getMineStatusColor('在产'), label: '在产 / 扩建中' },
+          { color: getMineStatusColor('复产爬坡'), label: '复产 / 建设 / 规划' },
+          { color: getMineStatusColor('勘探/探矿权'), label: '勘探/探矿权' },
+          { color: getMineStatusColor('停产/维护'), label: '停产/维护' },
+          { color: getMineStatusColor('已闭矿/过期'), label: '已闭矿/过期' },
         ]
-      : thematicLayer === 'status'
+      : thematicLayer === 'aisc'
         ? [
-            { color: getMineStatusColor('在产'), label: '在产 / 扩建中' },
-            { color: getMineStatusColor('复产爬坡'), label: '复产爬坡 / 建设爬坡 / 规划可研' },
-            { color: getMineStatusColor('勘探/探矿权'), label: '勘探/探矿权' },
-            { color: getMineStatusColor('停产/维护'), label: '停产/维护' },
-            { color: getMineStatusColor('已闭矿/过期'), label: '已闭矿/过期' },
+            { color: '#2F6655', label: 'AISC <$1,000' },
+            { color: '#9A742B', label: '$1,000–$1,300' },
+            { color: '#8F3A2F', label: '>$1,300' },
+            { color: '#9E998E', label: '未披露成本' },
           ]
-      : thematicLayer === 'risk'
-        ? [
-            { color: '#2F6655', label: 'Tier-1 低风险' },
-            { color: '#9A742B', label: 'Tier-2 中等' },
-            { color: '#8F3A2F', label: 'Tier-3 高风险' },
-          ]
-        : thematicLayer === 'disruption'
+        : thematicLayer === 'risk'
           ? [
-              { color: '#2F6655', label: '绿地/复产正向增量' },
-              { color: '#8F3A2F', label: '停产/税改/衰减冲击' },
-              { color: '#9E998E', label: '暂无冲击记录' },
+              { color: '#2F6655', label: 'Tier-1 低风险' },
+              { color: '#9A742B', label: 'Tier-2 中等' },
+              { color: '#8F3A2F', label: 'Tier-3 高风险' },
             ]
-          : [
-              { color: '#9A742B', label: 'A/H股中资上市' },
-              { color: '#2F6655', label: '海外上市巨头' },
-              { color: '#4D4B45', label: '主权/国有' },
-            ];
+          : thematicLayer === 'disruption'
+            ? [
+                { color: '#2F6655', label: '扩产/复产增量' },
+                { color: '#8F3A2F', label: '停产/衰减冲击' },
+                { color: '#9E998E', label: '无事件记录' },
+              ]
+            : [
+                { color: '#9A742B', label: '中资上市' },
+                { color: '#2F6655', label: '海外上市' },
+                { color: '#4D4B45', label: '非上市/国有' },
+              ];
 
-  const isGoldMapVisible = activeCommodity === 'Au' && activePage === 'map';
-  const isCopperMapVisible = activeCommodity === 'Cu' && activePage === 'map';
+  const isMapView = activePage === 'map';
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[var(--bg-canvas)]">
-      {/* Editorial Top Masthead */}
+    <div
+      className={
+        isMapView
+          ? 'relative flex h-screen w-screen flex-col overflow-hidden bg-[var(--atlas-paper)]'
+          : 'min-h-screen bg-[var(--atlas-paper)]'
+      }
+    >
+      {/* Institutional Masthead + Status Bar */}
       <TopBar
         activeCommodity={activeCommodity}
         activePage={activePage}
-        filteredMines={filteredMines}
-        totalMinesCount={GOLD_MINES.length}
-        totalCompaniesCount={COMPANY_GROUPS.length}
-        copperMines={COPPER_MINES}
-        totalCopperCompaniesCount={COPPER_COMPANY_PROFILES.length}
-        spotGoldUsdOz={snapshot.benchmarks.spotGoldUsdOz}
-        spotCopperUsdTon={snapshot.benchmarks.spotCopperUsdTon}
-        mapMode={mapMode}
-        thematicLayer={thematicLayer}
-        copperThematicLayer={copperThematicLayer}
-        showBelts={showBelts}
-        showCopperBelts={showCopperBelts}
-        projection={projection}
-        onCommodityChange={(c) => {
-          setActiveCommodity(c);
-          if (c === 'Cu' && activePage === 'macro') {
-            setActivePage('valuation');
-          }
+        snapshotStatus={snapshotStatus}
+        snapshotDate={normalized?.snapshotDate ?? null}
+        snapshotAtUtc={normalized?.snapshotAtUtc ?? null}
+        isDemoMode={isDemoMode}
+        errorMessage={snapshotError}
+        onCommodityChange={handleCommodityChange}
+        onPageChange={(page) => {
+          setCommoditySwitchNotice(null);
+          navigateTo(activeCommodity, page);
         }}
-        onPageChange={setActivePage}
-        onToggleMapMode={setMapMode}
-        onThematicLayerChange={setThematicLayer}
-        onCopperThematicLayerChange={setCopperThematicLayer}
-        onToggleShowBelts={() => setShowBelts((v) => !v)}
-        onToggleShowCopperBelts={() => setShowCopperBelts((v) => !v)}
-        onToggleProjection={setProjection}
-        onOpenAbout={() => setAboutOpen(true)}
+        onRetrySnapshot={retrySnapshot}
+        onEnterDemoMode={enterDemoMode}
+        onOpenSources={() => setAboutOpen(true)}
       />
 
-      {/* ==================== GOLD (AU·ATLAS) VIEWS ==================== */}
-      <div className={isGoldMapVisible ? 'block h-full w-full' : 'hidden'}>
-        <MineMap
-          mines={filteredMines}
-          selectedMine={selectedMine}
-          mapMode={mapMode}
-          thematicLayer={thematicLayer}
-          showBelts={showBelts}
-          projection={projection}
-          flyToRequest={flyToRequest}
-          onSelectMine={handleSelectMine}
-        />
-
-        <Sidebar
-          mines={filteredMines}
-          selectedMineId={selectedMine?.id ?? null}
-          collapsed={sidebarCollapsed}
-          searchQuery={searchQuery}
-          selectedSegment={selectedSegment}
-          selectedCompany={selectedCompany}
-          selectedRegion={selectedRegion}
-          selectedMethod={selectedMethod}
-          selectedCostTier={selectedCostTier}
-          selectedRisk={selectedRisk}
-          onlyFlagship={onlyFlagship}
-          selectedStatus={selectedStatus}
-          onFlagshipChange={setOnlyFlagship}
-          onStatusChange={setSelectedStatus}
-          sortBy={sortBy}
-          onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
-          onSearchChange={setSearchQuery}
-          onSegmentChange={(seg) => {
-            setSelectedSegment(seg);
-            setSelectedCompany('ALL');
-          }}
-          onCompanyChange={setSelectedCompany}
-          onRegionChange={setSelectedRegion}
-          onMethodChange={setSelectedMethod}
-          onCostTierChange={setSelectedCostTier}
-          onRiskChange={setSelectedRisk}
-          onSortChange={setSortBy}
-          onResetFilters={handleResetFilters}
-          onSelectMine={handleSelectMine}
-        />
-
-        <div className={`pointer-events-none fixed bottom-3 z-10 flex flex-col items-center gap-1.5 px-3 ${sidebarCollapsed ? 'left-0' : 'left-0 md:left-[288px]'} ${selectedMine && filteredMines.includes(selectedMine) ? 'right-0 lg:right-[360px]' : 'right-0'}`}>
-          <div className="pointer-events-auto hidden max-w-full items-center divide-x overflow-x-auto whitespace-nowrap divide-[var(--border-hairline)] border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 md:flex">
-            {CAMERA_PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => handlePresetClick(preset)}
-                className="px-2.5 py-1 text-[10.5px] font-medium text-[var(--ink-secondary)] transition hover:bg-[var(--ink-primary)] hover:text-[var(--bg-surface)]"
-              >
-                {preset.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="pointer-events-auto hidden max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 px-3.5 py-1 text-[10.5px] text-[var(--ink-secondary)] sm:flex">
-            <span className="font-medium text-[var(--ink-muted)]">
-              点径随年产量增加
-            </span>
-            <span className="h-3 w-[1px] bg-[var(--border-hairline)]" />
-            {legendItems.map((item) => (
-              <span key={item.label} className="flex items-center gap-1.5">
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: item.color }}
-                />
-                <span>{item.label}</span>
-              </span>
-            ))}
-            {showBelts && (
-              <>
-                <span className="hidden h-3 w-[1px] bg-[var(--border-hairline)] xl:inline-block" />
-                <span className="hidden items-center gap-1.5 xl:flex">
-                  <span className="inline-block h-2 w-3 border border-dashed border-[#9A742B] bg-[#9A742B]/15" />
-                  <span>全球九大金成矿省 (点击查看地质特征)</span>
-                </span>
-              </>
-            )}
+      {commoditySwitchNotice && (
+        <div
+          role="status"
+          className="border-b border-[#aa663d] bg-[#efe8dc] px-[clamp(16px,4vw,64px)] py-2 text-xs text-[#76402e]"
+        >
+          <div className="mx-auto flex max-w-[1540px] items-center justify-between gap-2">
+            <span>{commoditySwitchNotice}</span>
+            <button
+              type="button"
+              onClick={() => setCommoditySwitchNotice(null)}
+              className="font-mono-num underline"
+            >
+              关闭
+            </button>
           </div>
         </div>
+      )}
 
-        {selectedMine && filteredMines.includes(selectedMine) && (
-          <MineDossier
-            mine={selectedMine}
-            allMines={GOLD_MINES}
-            onClose={() => setSelectedMine(null)}
-            onFlyToPitSatellite={handleFlyToPitSatellite}
+      {/* ==================== GOLD MAP (MOUNTED ONLY ON #/au/map!) ==================== */}
+      {activeCommodity === 'Au' && activePage === 'map' && (
+        <div className="relative flex-1 overflow-hidden">
+          {/* Map-Dedicated Inline Toolbar (moved out of global TopBar per M4.1!) */}
+          <div
+            className={`absolute top-2.5 z-20 flex flex-wrap items-center gap-1.5 border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 px-2.5 py-1.5 text-[11px] ${
+              sidebarCollapsed ? 'left-12' : 'left-2 md:left-[300px]'
+            }`}
+          >
+            <div className="flex items-center gap-1">
+              {(
+                [
+                  { key: 'status', label: '状态' },
+                  { key: 'aisc', label: '成本' },
+                  { key: 'risk', label: '法域' },
+                  { key: 'segment', label: '板块' },
+                  { key: 'disruption', label: '冲击' },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  aria-pressed={thematicLayer === item.key}
+                  onClick={() => setThematicLayer(item.key)}
+                  className={`px-2 py-0.5 transition ${
+                    thematicLayer === item.key
+                      ? 'bg-[var(--atlas-ink)] font-semibold text-white'
+                      : 'text-[var(--atlas-muted)] hover:text-[var(--atlas-text)]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <span className="h-3.5 w-[1px] bg-[var(--atlas-line)]" />
+            <button
+              type="button"
+              onClick={() => setShowBelts((v) => !v)}
+              aria-pressed={showBelts}
+              className={`border px-2 py-0.5 ${
+                showBelts
+                  ? 'border-[var(--mineral-gold)] bg-[#efe8dc] font-semibold text-[var(--atlas-text)]'
+                  : 'border-[var(--atlas-line)] text-[var(--atlas-muted)]'
+              }`}
+            >
+              成矿带
+            </button>
+            <div className="flex border border-[var(--atlas-line)]">
+              <button
+                type="button"
+                onClick={() => setMapMode('terrain')}
+                className={`px-2 py-0.5 ${
+                  mapMode === 'terrain'
+                    ? 'bg-[var(--atlas-ink)] text-white'
+                    : 'text-[var(--atlas-muted)]'
+                }`}
+              >
+                地形
+              </button>
+              <button
+                type="button"
+                onClick={() => setMapMode('satellite')}
+                className={`border-l border-[var(--atlas-line)] px-2 py-0.5 ${
+                  mapMode === 'satellite'
+                    ? 'bg-[var(--atlas-ink)] text-white'
+                    : 'text-[var(--atlas-muted)]'
+                }`}
+              >
+                卫星
+              </button>
+            </div>
+            <div className="hidden border border-[var(--atlas-line)] sm:flex">
+              <button
+                type="button"
+                onClick={() => setProjection('mercator')}
+                className={`px-2 py-0.5 ${
+                  projection === 'mercator'
+                    ? 'bg-[var(--atlas-ink)] text-white'
+                    : 'text-[var(--atlas-muted)]'
+                }`}
+              >
+                二维
+              </button>
+              <button
+                type="button"
+                onClick={() => setProjection('globe')}
+                className={`border-l border-[var(--atlas-line)] px-2 py-0.5 ${
+                  projection === 'globe'
+                    ? 'bg-[var(--atlas-ink)] text-white'
+                    : 'text-[var(--atlas-muted)]'
+                }`}
+              >
+                3D
+              </button>
+            </div>
+          </div>
+
+          <MapErrorBoundary
+            resetKey={`au-${mapMode}`}
+            onOpenValuation={() => navigateTo('Au', 'valuation')}
+          >
+            <MineMap
+              mines={filteredMines}
+              selectedMine={selectedMine}
+              mapMode={mapMode}
+              thematicLayer={thematicLayer}
+              showBelts={showBelts}
+              projection={projection}
+              initialCamera={savedGoldCameraRef.current}
+              onCameraSave={(cam) => {
+                savedGoldCameraRef.current = cam;
+              }}
+              onOpenValuation={() => navigateTo('Au', 'valuation')}
+              flyToRequest={flyToRequest}
+              onSelectMine={handleSelectMine}
+            />
+          </MapErrorBoundary>
+
+          <Sidebar
+            mines={filteredMines}
+            selectedMineId={selectedMine?.id ?? null}
+            collapsed={sidebarCollapsed}
+            searchQuery={searchQuery}
+            selectedSegment={selectedSegment}
+            selectedCompany={selectedCompany}
+            selectedRegion={selectedRegion}
+            selectedMethod={selectedMethod}
+            selectedCostTier={selectedCostTier}
+            selectedRisk={selectedRisk}
+            onlyFlagship={onlyFlagship}
+            selectedStatus={selectedStatus}
+            onFlagshipChange={setOnlyFlagship}
+            onStatusChange={setSelectedStatus}
+            sortBy={sortBy}
+            onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+            onSearchChange={setSearchQuery}
+            onSegmentChange={(seg) => {
+              setSelectedSegment(seg);
+              setSelectedCompany('ALL');
+            }}
+            onCompanyChange={setSelectedCompany}
+            onRegionChange={setSelectedRegion}
+            onMethodChange={setSelectedMethod}
+            onCostTierChange={setSelectedCostTier}
+            onRiskChange={setSelectedRisk}
+            onSortChange={setSortBy}
+            onResetFilters={handleResetFilters}
+            onSelectMine={handleSelectMine}
+          />
+
+          <div
+            className={`pointer-events-none absolute bottom-3 z-10 flex flex-col items-center gap-1.5 px-3 ${
+              sidebarCollapsed ? 'left-0' : 'left-0 md:left-[288px]'
+            } ${
+              selectedMine && filteredMines.includes(selectedMine)
+                ? 'right-0 lg:right-[360px]'
+                : 'right-0'
+            }`}
+          >
+            <div className="pointer-events-auto hidden max-w-full items-center divide-x overflow-x-auto whitespace-nowrap divide-[var(--border-hairline)] border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 md:flex">
+              {CAMERA_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => handlePresetClick(preset)}
+                  className="px-2.5 py-1 text-[10.5px] font-medium text-[var(--ink-secondary)] transition hover:bg-[var(--atlas-ink)] hover:text-white"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Single primary color legend + hollow circle note (M4.4) */}
+            <div className="pointer-events-auto hidden max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 px-3.5 py-1 text-[10.5px] text-[var(--ink-secondary)] sm:flex">
+              <span className="font-medium text-[var(--ink-muted)]">
+                实心点按产量分档 · 空心点为缺失产量
+              </span>
+              <span className="h-3 w-[1px] bg-[var(--border-hairline)]" />
+              {legendItems.map((item) => (
+                <span key={item.label} className="flex items-center gap-1.5">
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: item.color }}
+                  />
+                  <span>{item.label}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {selectedMine && filteredMines.includes(selectedMine) && (
+            <MineDossier
+              mine={selectedMine}
+              allMines={GOLD_MINES}
+              onClose={() => setSelectedMine(null)}
+              onFlyToPitSatellite={handleFlyToPitSatellite}
+              onOpenCompanyProfile={handleOpenCompanyProfile}
+            />
+          )}
+        </div>
+      )}
+
+      {/* ==================== LAZY WORKBENCH VIEWS ==================== */}
+      <Suspense fallback={<WorkspaceFallback />}>
+        {activeCommodity === 'Au' && activePage === 'valuation' && (
+          <ValuationToolkitPage
+            snapshot={snapshot}
+            normalized={normalized}
+            isDemoMode={isDemoMode}
+            snapshotError={snapshotError}
+            royaltyPeers={macroData.royaltyPeers}
+            macroStatus={macroStatus}
+            macroError={macroError}
+            onRetryMacro={retryMacro}
+            initialSubTab={routeValuationParams.subtab}
+            initialIssuer={routeValuationParams.issuer}
+            initialMode={routeValuationParams.mode}
+            initialGa={routeValuationParams.ga}
+            initialGaPolicy={routeValuationParams.gaPolicy}
+            initialRef={routeValuationParams.ref}
+            initialRefMode={routeValuationParams.refMode}
+            initialView={routeValuationParams.view}
+            initialIncludeSamples={routeValuationParams.samples}
+            requestedMissingSnap={routeValuationParams.snap}
+            routeSyncNonce={routeValuationParams.routeNonce}
+            onSyncRouteParams={handleSyncValuationParams}
+            onRetrySnapshot={retrySnapshot}
+            onEnterDemoMode={enterDemoMode}
+            onExitDemoMode={exitDemoMode}
             onOpenCompanyProfile={handleOpenCompanyProfile}
+            onFilterCompanyOnMap={handleNavigateToMapWithCompany}
+            onSelectMineOnMap={handleSelectMineFromDirectory}
           />
         )}
-      </div>
 
-      <Suspense fallback={<WorkspaceFallback />}>
         {activeCommodity === 'Au' && activePage === 'companies' && (
           <CompanyDirectoryPage
             initialCompanyGroup={focusedCompanyGroup}
             onSelectMineOnMap={handleSelectMineFromDirectory}
             onFilterCompanyOnMap={handleNavigateToMapWithCompany}
           />
-        )}
-
-        {activeCommodity === 'Au' && activePage === 'valuation' && (
-          <ValuationToolkitPage
-            snapshot={snapshot}
-            royaltyPeers={macroData.royaltyPeers}
-            onOpenCompanyProfile={handleOpenCompanyProfile}
-            onFilterCompanyOnMap={handleNavigateToMapWithCompany}
-            onSelectMineOnMap={handleSelectMineFromDirectory}
-          />
-        )}
-
-        {activeCommodity === 'Au' && activePage === 'macro' && (
-          <MacroAlphaLabPage snapshot={snapshot} macroData={macroData} />
         )}
 
         {activeCommodity === 'Au' && activePage === 'disruptions' && (
@@ -532,28 +830,122 @@ export default function App() {
           />
         )}
 
-        {activeCommodity === 'Au' && activePage === 'chain' && (
-          <GoldChainPage
-            onNavigateToMapWithCompany={handleNavigateToMapWithCompany}
-          />
-        )}
+        {activeCommodity === 'Au' &&
+          (activePage === 'tools' || activePage === 'chain' || activePage === 'macro') && (
+            <div>
+              <div className="border-b border-[var(--atlas-line)] bg-[var(--atlas-paper)] px-[clamp(16px,4vw,64px)] py-2">
+                <div className="mx-auto flex max-w-[1540px] flex-wrap items-center gap-4 text-[13px]">
+                  <button
+                    type="button"
+                    onClick={() => setToolsSubTab('chain')}
+                    className={`pb-0.5 ${
+                      toolsSubTab === 'chain'
+                        ? 'border-b-2 border-[var(--atlas-ink)] font-bold text-[var(--atlas-ink)]'
+                        : 'text-[var(--atlas-muted)]'
+                    }`}
+                  >
+                    黄金产业链全解
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setToolsSubTab('macro')}
+                    className={`pb-0.5 ${
+                      toolsSubTab === 'macro'
+                        ? 'border-b-2 border-[var(--atlas-ink)] font-bold text-[var(--atlas-ink)]'
+                        : 'text-[var(--atlas-muted)]'
+                    }`}
+                  >
+                    宏观与资金流（研究实验）
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAboutOpen(true)}
+                    className="text-[var(--atlas-focus)] underline"
+                  >
+                    方法与数据来源说明
+                  </button>
+                </div>
+              </div>
+              {toolsSubTab === 'macro' ? (
+                <MacroAlphaLabPage snapshot={snapshot} macroData={macroData} />
+              ) : (
+                <GoldChainPage
+                  onNavigateToMapWithCompany={handleNavigateToMapWithCompany}
+                />
+              )}
+            </div>
+          )}
 
         {/* ==================== COPPER (CU·ATLAS) VIEWS ==================== */}
-        {activeCommodity === 'Cu' && isCopperMapVisible && (
-          <CopperAtlasView
-            spotCopperUsdTon={snapshot.benchmarks.spotCopperUsdTon}
-            mapMode={mapMode}
-            thematicLayer={copperThematicLayer}
-            showBelts={showCopperBelts}
-            projection={projection}
-            selectedCompany={selectedCopperCompany}
-            selectedMine={selectedCopperMine}
-            flyToRequest={copperFlyToRequest}
-            onCompanyChange={setSelectedCopperCompany}
-            onSelectMine={setSelectedCopperMine}
-            onFlyToPitSatellite={handleFlyToCopperPitSatellite}
-            onOpenCompanyProfile={handleOpenCopperCompanyProfile}
-          />
+        {activeCommodity === 'Cu' && activePage === 'map' && (
+          <div className="relative flex-1 overflow-hidden">
+            {/* Copper Map Inline Toolbar */}
+            <div className="absolute top-2.5 left-2 z-20 flex flex-wrap items-center gap-1.5 border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 px-2.5 py-1.5 text-[11px] md:left-[300px]">
+              {(
+                [
+                  { key: 'c1', label: 'C1成本' },
+                  { key: 'risk', label: '法域' },
+                  { key: 'segment', label: '板块' },
+                  { key: 'disruption', label: '冲击' },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setCopperThematicLayer(item.key)}
+                  className={`px-2 py-0.5 ${
+                    copperThematicLayer === item.key
+                      ? 'bg-[var(--atlas-ink)] font-semibold text-white'
+                      : 'text-[var(--atlas-muted)]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setShowCopperBelts((v) => !v)}
+                className={`border px-2 py-0.5 ${
+                  showCopperBelts
+                    ? 'border-[var(--copper-green)] bg-[#e2ece8] font-semibold'
+                    : 'border-[var(--atlas-line)] text-[var(--atlas-muted)]'
+                }`}
+              >
+                成矿带
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setMapMode((m) => (m === 'terrain' ? 'satellite' : 'terrain'))
+                }
+                className="border border-[var(--atlas-line)] px-2 py-0.5"
+              >
+                {mapMode === 'terrain' ? '切卫星' : '切地形'}
+              </button>
+            </div>
+
+            <MapErrorBoundary
+              resetKey={`cu-${mapMode}`}
+              onOpenValuation={() => navigateTo('Cu', 'valuation')}
+            >
+              <CopperAtlasView
+                spotCopperUsdTon={
+                  normalized?.benchmarks.copperFuturesProxyTon.value ?? 11945
+                }
+                mapMode={mapMode}
+                thematicLayer={copperThematicLayer}
+                showBelts={showCopperBelts}
+                projection={projection}
+                selectedCompany={selectedCopperCompany}
+                selectedMine={selectedCopperMine}
+                flyToRequest={copperFlyToRequest}
+                onCompanyChange={setSelectedCopperCompany}
+                onSelectMine={setSelectedCopperMine}
+                onFlyToPitSatellite={handleFlyToCopperPitSatellite}
+                onOpenCompanyProfile={handleOpenCopperCompanyProfile}
+              />
+            </MapErrorBoundary>
+          </div>
         )}
 
         {activeCommodity === 'Cu' && activePage === 'companies' && (
@@ -567,6 +959,11 @@ export default function App() {
         {activeCommodity === 'Cu' && activePage === 'valuation' && (
           <CopperValuationPage
             snapshot={snapshot}
+            normalized={normalized}
+            isDemoMode={isDemoMode}
+            snapshotError={snapshotError}
+            onRetrySnapshot={retrySnapshot}
+            onEnterDemoMode={enterDemoMode}
             onOpenCompanyProfile={handleOpenCopperCompanyProfile}
             onFilterCompanyOnMap={handleNavigateToCopperMapWithCompany}
           />
@@ -579,14 +976,14 @@ export default function App() {
           />
         )}
 
-        {activeCommodity === 'Cu' && activePage === 'chain' && (
-          <CopperChainPage
-            onNavigateToMapWithCompany={handleNavigateToCopperMapWithCompany}
-          />
-        )}
+        {activeCommodity === 'Cu' &&
+          (activePage === 'tools' || activePage === 'chain') && (
+            <CopperChainPage
+              onNavigateToMapWithCompany={handleNavigateToCopperMapWithCompany}
+            />
+          )}
       </Suspense>
 
-      {/* Research Terminal Specification & Author Modal */}
       <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
     </div>
   );

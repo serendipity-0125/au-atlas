@@ -4,10 +4,21 @@ import { COMPANY_PROFILE_MAP } from '../data/companyProfiles';
 import { METALLOGENIC_BELTS } from '../data/metallogenicBelts';
 
 export interface EnrichedMineSpecs {
-  /** Total gold resources (M+I+I, tonnes) strictly distinguished from P&P reserves */
+  /** Strictly disclosed resources from filings (null if undisclosed — used in formal tables & ranking!) */
+  disclosedResourcesTonnes: number | null;
+  /** True when estimatedResourcesTonnes was inferred via corporate ratio (demo/illustrative only) */
+  isResourcesEstimated: boolean;
+  /**
+   * Disclosed resources when present, otherwise illustrative corporate-ratio estimate (1.45–2.6x, fallback 1.85x).
+   * Preserved for backward-compatible verification; MUST NOT be used for formal reserve-conversion or life ranking!
+   */
   estimatedResourcesTonnes: number | null;
+  /** Strictly disclosed reserve-to-resource ratio (null unless both reserves and disclosed resources exist) */
+  disclosedReserveToResourcePct: number | null;
+  /** Legacy ratio using estimatedResourcesTonnes (demo only when isResourcesEstimated=true) */
   reserveToResourcePct: number | null;
   standard: ReserveStandard;
+  resourceInclusivityNote: string;
   processRoute: string;
   beltNameCn: string;
   filingSource: string;
@@ -60,11 +71,16 @@ function inferProcessRoute(mine: GoldMine): string {
 /**
  * Resolves foundational geological, metallurgical, and corporate disclosure metadata
  * for any mine in GOLD_MINES without altering original core figures.
+ * Strictly separates disclosed resources from illustrative ratio estimates (A04).
  */
 export function getEnrichedMineSpecs(mine: GoldMine): EnrichedMineSpecs {
   const parentProfile = COMPANY_PROFILE_MAP[mine.companyGroup];
 
-  // Derive realistic M+I+I total resources anchored to parent corporate Resource/Reserve ratio
+  const disclosedResourcesTonnes =
+    mine.resourcesTonnes !== undefined && mine.resourcesTonnes !== null
+      ? mine.resourcesTonnes
+      : null;
+
   const parentResRatio =
     parentProfile && parentProfile.annualReportGold.totalReservesTonnes > 0
       ? parentProfile.annualReportGold.totalResourcesTonnes /
@@ -72,18 +88,39 @@ export function getEnrichedMineSpecs(mine: GoldMine): EnrichedMineSpecs {
       : 1.85;
 
   const clampedRatio = Math.min(2.6, Math.max(1.45, parentResRatio));
-  const estimatedResourcesTonnes = mine.resourcesTonnes ??
+  const isResourcesEstimated =
+    disclosedResourcesTonnes === null &&
+    mine.reservesTonnes !== null &&
+    mine.reservesTonnes > 0;
+
+  const estimatedResourcesTonnes =
+    disclosedResourcesTonnes ??
     (mine.reservesTonnes !== null && mine.reservesTonnes > 0
       ? Number((mine.reservesTonnes * clampedRatio).toFixed(3))
       : null);
+
+  const disclosedReserveToResourcePct =
+    disclosedResourcesTonnes !== null &&
+    disclosedResourcesTonnes > 0 &&
+    mine.reservesTonnes !== null
+      ? Math.round((mine.reservesTonnes / disclosedResourcesTonnes) * 100)
+      : null;
+
   const reserveToResourcePct =
-    estimatedResourcesTonnes !== null && estimatedResourcesTonnes > 0 && mine.reservesTonnes !== null
+    estimatedResourcesTonnes !== null &&
+    estimatedResourcesTonnes > 0 &&
+    mine.reservesTonnes !== null
       ? Math.round((mine.reservesTonnes / estimatedResourcesTonnes) * 100)
       : null;
 
   const standard: ReserveStandard =
     parentProfile?.annualReportGold.standard ??
     (mine.marketSegment === 'CN_LISTED' ? '国标 GB / JORC' : 'NI 43-101');
+
+  const resourceInclusivityNote =
+    standard.includes('GB')
+      ? '国标资源量口径通常含储量，严禁与储量直接相加；具体以矿山年报附注为准。'
+      : 'CRIRSCO (JORC / NI 43-101 / S-K 1300) 资源量需核对为含储量 (Inclusive) 或不含储量 (Exclusive)，严禁直接相加。';
 
   const matchedBelt = METALLOGENIC_BELTS.find((b) =>
     pointInBox(mine.coordinates, b.polygon)
@@ -93,7 +130,12 @@ export function getEnrichedMineSpecs(mine: GoldMine): EnrichedMineSpecs {
   if (!beltNameCn) {
     if (mine.countryCn === '圭亚那' || mine.countryCn === '苏里南') {
       beltNameCn = '南美圭亚那地盾绿岩成矿省';
-    } else if (mine.countryCn === '巴布亚新几内亚' || mine.countryCn === '印度尼西亚' || mine.countryCn === '所罗门群岛' || mine.countryCn === '斐济') {
+    } else if (
+      mine.countryCn === '巴布亚新几内亚' ||
+      mine.countryCn === '印度尼西亚' ||
+      mine.countryCn === '所罗门群岛' ||
+      mine.countryCn === '斐济'
+    ) {
       beltNameCn = '西南太平洋岛弧斑岩—浅成热液带';
     } else if (mine.countryCn === '坦桑尼亚' || mine.countryCn === '刚果(金)') {
       beltNameCn = '中东非太古宙克拉通绿岩带';
@@ -107,11 +149,16 @@ export function getEnrichedMineSpecs(mine: GoldMine): EnrichedMineSpecs {
   }
 
   return {
+    disclosedResourcesTonnes,
+    isResourcesEstimated,
     estimatedResourcesTonnes,
+    disclosedReserveToResourcePct,
     reserveToResourcePct,
     standard,
+    resourceInclusivityNote,
     processRoute: inferProcessRoute(mine),
     beltNameCn,
-    filingSource: parentProfile?.filingSource ?? `${mine.companyGroup} 公开年度报告及技术披露`,
+    filingSource:
+      parentProfile?.filingSource ?? `${mine.companyGroup} 公开年度报告及技术披露`,
   };
 }

@@ -1,382 +1,188 @@
-import { isPositive, weightedMineAisc } from '../data/goldMines';
-import type { CopperMine, CopperThematicLayer } from '../types/copper';
-import type {
-  GoldMine,
-  MapMode,
-  ProjectionMode,
-  ThematicLayer,
-} from '../types/mine';
+import type { SnapshotLoadStatus } from '../types/market';
+import type { RouteCommodity, RoutePage } from '../utils/hashRouter';
 
-export type ActiveCommodity = 'Au' | 'Cu';
-export type ActivePage =
-  | 'map'
-  | 'companies'
-  | 'valuation'
-  | 'macro'
-  | 'disruptions'
-  | 'chain';
+export type ActiveCommodity = RouteCommodity;
+export type ActivePage = RoutePage;
 
 interface TopBarProps {
   activeCommodity: ActiveCommodity;
   activePage: ActivePage;
-  filteredMines: GoldMine[];
-  totalMinesCount: number;
-  totalCompaniesCount: number;
-  copperMines: CopperMine[];
-  totalCopperCompaniesCount: number;
-  spotGoldUsdOz: number;
-  spotCopperUsdTon: number;
-  mapMode: MapMode;
-  thematicLayer: ThematicLayer;
-  copperThematicLayer: CopperThematicLayer;
-  showBelts: boolean;
-  showCopperBelts: boolean;
-  projection: ProjectionMode;
+  snapshotStatus: SnapshotLoadStatus;
+  snapshotDate: string | null;
+  snapshotAtUtc: string | null;
+  isDemoMode: boolean;
+  errorMessage: string | null;
   onCommodityChange: (commodity: ActiveCommodity) => void;
   onPageChange: (page: ActivePage) => void;
-  onToggleMapMode: (mode: MapMode) => void;
-  onThematicLayerChange: (layer: ThematicLayer) => void;
-  onCopperThematicLayerChange: (layer: CopperThematicLayer) => void;
-  onToggleShowBelts: () => void;
-  onToggleShowCopperBelts: () => void;
-  onToggleProjection: (mode: ProjectionMode) => void;
-  onOpenAbout: () => void;
+  onRetrySnapshot: () => void;
+  onEnterDemoMode: () => void;
+  onOpenSources: () => void;
 }
+
+const NAV_ITEMS: { key: ActivePage; label: string }[] = [
+  { key: 'valuation', label: '公司比较' },
+  { key: 'map', label: '矿山图谱' },
+  { key: 'companies', label: '公司档案' },
+  { key: 'disruptions', label: '事件与供给' },
+  { key: 'tools', label: '研究工具' },
+];
+
+const PAGE_BREADCRUMB: Record<ActivePage, string> = {
+  valuation: '公司比较 / 反推长期金属价',
+  map: '矿山图谱 / 地质与产能分布',
+  companies: '公司档案 / 资产与储量库',
+  disruptions: '事件与供给 / 披露变更底表',
+  tools: '研究工具 / 产业链与宏观实验',
+  macro: '研究工具 / 宏观实验',
+  chain: '研究工具 / 产业链全解',
+};
 
 export function TopBar({
   activeCommodity,
   activePage,
-  filteredMines,
-  totalMinesCount,
-  totalCompaniesCount,
-  copperMines,
-  totalCopperCompaniesCount,
-  spotGoldUsdOz,
-  spotCopperUsdTon,
-  mapMode,
-  thematicLayer,
-  copperThematicLayer,
-  showBelts,
-  showCopperBelts,
-  projection,
+  snapshotStatus,
+  snapshotDate,
+  snapshotAtUtc,
+  isDemoMode,
+  errorMessage,
   onCommodityChange,
   onPageChange,
-  onToggleMapMode,
-  onThematicLayerChange,
-  onCopperThematicLayerChange,
-  onToggleShowBelts,
-  onToggleShowCopperBelts,
-  onToggleProjection,
-  onOpenAbout,
+  onRetrySnapshot,
+  onEnterDemoMode,
+  onOpenSources,
 }: TopBarProps) {
-  const totalTonnes = filteredMines.reduce(
-    (acc, m) => isPositive(m.outputTonnes) ? acc + m.outputTonnes : acc, 0
-  );
-  const weightedAisc = weightedMineAisc(filteredMines, 'full');
+  const effectiveNavPage: ActivePage =
+    activePage === 'macro' || activePage === 'chain' ? 'tools' : activePage;
 
-  const activeCuMines = copperMines.filter(
-    (m) => m.status !== '违宪停产封存' && m.outputKt > 0
-  );
-  const totalCuKt = activeCuMines.reduce((acc, m) => acc + m.outputKt, 0);
-  const weightedCuC1 =
-    totalCuKt > 0
-      ? (
-          activeCuMines.reduce(
-            (acc, m) => acc + m.c1UsdPerLb * m.outputKt,
-            0
-          ) / totalCuKt
-        ).toFixed(2)
-      : '0.00';
-
-  const navItems: { key: ActivePage; label: string }[] =
-    activeCommodity === 'Au'
-      ? [
-          { key: 'map', label: '金矿图谱' },
-          { key: 'companies', label: `金企库(${totalCompaniesCount})` },
-          { key: 'valuation', label: '估值与选股' },
-          { key: 'macro', label: '宏观与资金流' },
-          { key: 'disruptions', label: '供给扰动' },
-          { key: 'chain', label: '产业链全解' },
-        ]
-      : [
-          { key: 'map', label: '铜矿图谱' },
-          { key: 'companies', label: `铜企库(${totalCopperCompaniesCount})` },
-          { key: 'valuation', label: '估值与成本工具' },
-          { key: 'disruptions', label: '供给扰动' },
-          { key: 'chain', label: '产业链全解' },
-        ];
+  const statusBadge = isDemoMode
+    ? { text: '历史样例 2026.12.19 UTC', tone: 'text-[var(--atlas-exception)] font-semibold' }
+    : snapshotStatus === 'loading'
+      ? { text: '正在校验行情快照...', tone: 'text-[var(--atlas-muted)]' }
+      : snapshotStatus === 'error'
+        ? { text: '行情加载失败', tone: 'text-[var(--atlas-exception)] font-semibold' }
+        : snapshotStatus === 'stale'
+          ? { text: `时效待核 · 快照 ${snapshotDate ?? '—'}`, tone: 'text-[var(--atlas-exception)]' }
+          : { text: `快照 ${snapshotDate ?? '—'} UTC（时效待核）`, tone: 'text-[var(--atlas-muted)]' };
 
   return (
-    <header className="fixed top-0 right-0 left-0 z-30 flex h-12 items-center justify-between border-b border-[var(--border-strong)] bg-[var(--bg-paper)] px-3.5">
-      {/* Left: Brand Identity + Commodity Switcher + Full 5-Tab Primary Navigation */}
-      <div className="flex items-center gap-3 overflow-x-auto">
-        <button
-          type="button"
-          onClick={() => onPageChange('map')}
-          className="flex shrink-0 items-center gap-2 text-left"
-        >
-          <svg
-            width="21"
-            height="21"
-            viewBox="0 0 24 24"
-            fill="none"
-            aria-hidden="true"
-            className="shrink-0"
-          >
-            <rect
-              x="1.5"
-              y="1.5"
-              width="21"
-              height="21"
-              stroke="#1A1A18"
-              strokeWidth="1.2"
-            />
-            <polygon
-              points="12,4 19,12 12,20 5,12"
-              stroke={activeCommodity === 'Au' ? '#9A742B' : '#2F6655'}
-              strokeWidth="1.4"
-            />
-            <circle
-              cx="12"
-              cy="12"
-              r="2.2"
-              fill={activeCommodity === 'Au' ? '#2F6655' : '#9A742B'}
-            />
-          </svg>
-          <span className="font-serif-editorial text-[15.5px] font-bold tracking-wider text-[var(--ink-primary)]">
-            {activeCommodity === 'Au' ? 'AU·ATLAS' : 'CU·ATLAS'}
-          </span>
-        </button>
-
-        {/* Top-Level Multi-Commodity Switcher */}
-        <div
-          className="flex shrink-0 border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[11px]"
-          title="切换金属研究品种"
-        >
-          <button
-            type="button"
-            onClick={() => onCommodityChange('Au')}
-            className={`px-2 py-0.5 font-mono-num font-semibold transition ${
-              activeCommodity === 'Au'
-                ? 'bg-[var(--mineral-gold)] text-white'
-                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-            }`}
-          >
-            Au 黄金
-          </button>
-          <button
-            type="button"
-            onClick={() => onCommodityChange('Cu')}
-            className={`border-l border-[var(--border-strong)] px-2 py-0.5 font-mono-num font-semibold transition ${
-              activeCommodity === 'Cu'
-                ? 'bg-[var(--copper-green)] text-white'
-                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-            }`}
-          >
-            Cu 铜
-          </button>
-        </div>
-
-        {/* Unified 5-Tab Level-1 Navigation for BOTH Au and Cu */}
-        <nav
-          aria-label="主导航"
-          className="flex h-12 items-center border-l border-[var(--border-strong)] pl-1.5 text-[11.5px]"
-        >
-          {navItems.map((nav) => (
+    <div className="no-print sticky top-0 z-30">
+      {/* Row 1: Deep Institutional Slate Masthead */}
+      <header className="bg-[var(--atlas-ink)] text-white">
+        <div className="mx-auto flex min-h-[54px] max-w-[1540px] flex-wrap items-center justify-between gap-x-5 gap-y-2 px-[clamp(16px,4vw,64px)] py-1.5">
+          <div className="flex flex-wrap items-center gap-4 sm:gap-6">
             <button
-              key={nav.key}
               type="button"
-              onClick={() => onPageChange(nav.key)}
-              className={`flex h-full items-center px-2.5 whitespace-nowrap transition ${
-                activePage === nav.key
-                  ? 'border-b-2 border-[var(--ink-primary)] font-bold text-[var(--ink-primary)]'
-                  : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-              }`}
+              onClick={() => onPageChange('valuation')}
+              className="font-serif-editorial text-[22px] leading-none font-bold tracking-tight text-white transition hover:text-[#dfbe85] sm:text-[25px]"
             >
-              {nav.label}
+              {activeCommodity === 'Au' ? 'AU · ATLAS' : 'CU · ATLAS'}
             </button>
-          ))}
-        </nav>
 
-        {/* Thematic Layer Switcher + Metallogenic Belt Overlay (Gold Map View) */}
-        {activeCommodity === 'Au' && activePage === 'map' && (
-          <div className="flex shrink-0 items-center gap-1 border-l border-[var(--border-hairline)] pl-2.5 text-[10.5px] whitespace-nowrap">
-            {(
-              [
-                { key: 'aisc', label: 'AISC' },
-                { key: 'risk', label: '法域' },
-                { key: 'segment', label: '板块' },
-                { key: 'disruption', label: '冲击' },
-                { key: 'status', label: '状态' },
-              ] as const
-            ).map((item) => {
-              const active = thematicLayer === item.key;
+            {/* Commodity Switcher */}
+            <div
+              className="flex border border-white/25 text-[12px]"
+              role="group"
+              aria-label="金属品种切换"
+            >
+              <button
+                type="button"
+                onClick={() => onCommodityChange('Au')}
+                aria-pressed={activeCommodity === 'Au'}
+                className={`min-h-[30px] px-2.5 py-0.5 font-mono-num font-semibold transition ${
+                  activeCommodity === 'Au'
+                    ? 'bg-[#dfbe85] text-[var(--atlas-ink)]'
+                    : 'text-white/80 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                Au 黄金
+              </button>
+              <button
+                type="button"
+                onClick={() => onCommodityChange('Cu')}
+                aria-pressed={activeCommodity === 'Cu'}
+                className={`min-h-[30px] border-l border-white/25 px-2.5 py-0.5 font-mono-num font-semibold transition ${
+                  activeCommodity === 'Cu'
+                    ? 'bg-[#8ec5b5] text-[var(--atlas-ink)]'
+                    : 'text-white/80 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                Cu 铜
+              </button>
+            </div>
+          </div>
+
+          {/* 5 Primary Navigation Links */}
+          <nav
+            aria-label="主导航"
+            className="flex flex-wrap items-center gap-x-1 gap-y-1 text-[13px] sm:gap-x-3"
+          >
+            {NAV_ITEMS.map((item) => {
+              const active = effectiveNavPage === item.key;
               return (
                 <button
                   key={item.key}
-                  aria-pressed={active}
                   type="button"
-                  onClick={() => onThematicLayerChange(item.key)}
-                  className={`px-1.5 py-0.5 transition ${
+                  onClick={() => onPageChange(item.key)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`min-h-[34px] px-2 py-1 whitespace-nowrap transition ${
                     active
-                      ? 'bg-[var(--bg-active)] font-semibold text-[var(--ink-primary)]'
-                      : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                      ? 'border-b-2 border-[#dfbe85] font-semibold text-white'
+                      : 'text-white/75 hover:text-white'
                   }`}
                 >
                   {item.label}
                 </button>
               );
             })}
-            <button
-              type="button"
-              onClick={onToggleShowBelts}
-              className={`ml-0.5 border px-1.5 py-0.5 text-[10px] transition ${
-                showBelts
-                  ? 'border-[var(--mineral-gold)] bg-[var(--mineral-gold-soft)] font-semibold text-[var(--ink-primary)]'
-                  : 'border-[var(--border-hairline)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-              }`}
-              title="叠加全球九大黄金成矿省地质边界"
-            >
-              成矿带
-            </button>
-          </div>
-        )}
-
-        {/* Thematic Layer Switcher + Metallogenic Belt Overlay (Copper Map View) */}
-        {activeCommodity === 'Cu' && activePage === 'map' && (
-          <div className="hidden items-center gap-1 border-l border-[var(--border-hairline)] pl-2.5 text-[10.5px] xl:flex">
-            {(
-              [
-                { key: 'c1', label: 'C1成本' },
-                { key: 'risk', label: '法域' },
-                { key: 'segment', label: '板块' },
-                { key: 'disruption', label: '冲击' },
-              ] as const
-            ).map((item) => {
-              const active = copperThematicLayer === item.key;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => onCopperThematicLayerChange(item.key)}
-                  className={`px-1.5 py-0.5 transition ${
-                    active
-                      ? 'bg-[var(--bg-active)] font-semibold text-[var(--ink-primary)]'
-                      : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              onClick={onToggleShowCopperBelts}
-              className={`ml-0.5 border px-1.5 py-0.5 text-[10px] transition ${
-                showCopperBelts
-                  ? 'border-[var(--copper-green)] bg-[#2F6655]/10 font-semibold text-[var(--ink-primary)]'
-                  : 'border-[var(--border-hairline)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-              }`}
-              title="叠加全球六大铜成矿带地质边界"
-            >
-              成矿带
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Right Live Benchmark & Map Controls */}
-      <div className="flex shrink-0 items-center gap-2.5 text-[11px]">
-        <div className="hidden items-center divide-x divide-[var(--border-hairline)] font-mono-num text-[10.5px] 2xl:flex">
-          <span className="px-2.5">
-            Au{' '}
-            <strong className="text-[var(--mineral-gold)]">
-              ${Math.round(spotGoldUsdOz)}
-            </strong>
-          </span>
-          <span className="px-2.5">
-            Cu{' '}
-            <strong className="text-[var(--copper-green)]">
-              ${Math.round(spotCopperUsdTon)}
-            </strong>
-          </span>
-          {activeCommodity === 'Au' && activePage === 'map' && (
-            <span className="px-2.5">
-              {filteredMines.length}/{totalMinesCount}矿 · 均AISC{' '}
-              <strong title={`已披露产量合计 ${totalTonnes > 0 ? totalTonnes.toFixed(1) + 't' : '—'}，均值仅含产量及成本均有效的矿山`}>
-                {weightedAisc === null ? '—' : `$${weightedAisc}`}
-              </strong>
-            </span>
-          )}
-          {activeCommodity === 'Cu' && activePage === 'map' && (
-            <span className="px-2.5">
-              {copperMines.length}矿 · 均C1 <strong>${weightedCuC1}/lb</strong>
-            </span>
-          )}
+          </nav>
         </div>
+      </header>
 
-        {activePage === 'map' && (
-          <>
-            <div className="flex border border-[var(--border-strong)] bg-[var(--bg-surface)]">
-              <button
-                type="button"
-                onClick={() => onToggleMapMode('terrain')}
-                className={`px-2 py-1 font-medium transition ${
-                  mapMode === 'terrain'
-                    ? 'bg-[var(--ink-primary)] text-[var(--bg-surface)]'
-                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                地形图
-              </button>
-              <button
-                type="button"
-                onClick={() => onToggleMapMode('satellite')}
-                className={`border-l border-[var(--border-strong)] px-2 py-1 font-medium transition ${
-                  mapMode === 'satellite'
-                    ? 'bg-[var(--ink-primary)] text-[var(--bg-surface)]'
-                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                卫星图
-              </button>
-            </div>
+      {/* Row 2: Breadcrumb, Data Status & Source Trigger */}
+      <div className="border-b border-[var(--atlas-line)] bg-[var(--atlas-paper)]">
+        <div className="mx-auto flex max-w-[1540px] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-[clamp(16px,4vw,64px)] py-2 text-[12px]">
+          <div className="text-[var(--atlas-muted)]">
+            {activeCommodity === 'Au' ? '黄金' : '铜'}　/　
+            {PAGE_BREADCRUMB[activePage]}
+          </div>
 
-            <div className="hidden border border-[var(--border-strong)] bg-[var(--bg-surface)] sm:flex">
-              <button
-                type="button"
-                onClick={() => onToggleProjection('globe')}
-                className={`px-2 py-1 font-mono-num font-medium transition ${
-                  projection === 'globe'
-                    ? 'bg-[var(--ink-primary)] text-[var(--bg-surface)]'
-                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                3D
-              </button>
-              <button
-                type="button"
-                onClick={() => onToggleProjection('mercator')}
-                className={`border-l border-[var(--border-strong)] px-2 py-1 font-medium transition ${
-                  projection === 'mercator'
-                    ? 'bg-[var(--ink-primary)] text-[var(--bg-surface)]'
-                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                平面
-              </button>
-            </div>
-          </>
-        )}
+          <div className="flex flex-wrap items-center gap-3 font-mono-num text-[11.5px]">
+            <span
+              className={statusBadge.tone}
+              title={snapshotAtUtc ? `快照抓取时间：${snapshotAtUtc}` : errorMessage ?? undefined}
+            >
+              {statusBadge.text}
+            </span>
 
-        <button
-          type="button"
-          onClick={onOpenAbout}
-          className="border-b border-[var(--ink-primary)] pb-0.5 font-semibold whitespace-nowrap text-[var(--ink-primary)] transition hover:border-[var(--mineral-gold)] hover:text-[var(--mineral-gold)]"
-        >
-          关于研究
-        </button>
+            {snapshotStatus === 'error' && !isDemoMode && (
+              <>
+                <button
+                  type="button"
+                  onClick={onRetrySnapshot}
+                  className="border border-[var(--atlas-ink)] px-2 py-0.5 text-[11px] font-semibold text-[var(--atlas-ink)] hover:bg-[var(--atlas-ink)] hover:text-white"
+                >
+                  重试
+                </button>
+                <button
+                  type="button"
+                  onClick={onEnterDemoMode}
+                  className="border border-[var(--atlas-exception)] px-2 py-0.5 text-[11px] font-semibold text-[var(--atlas-exception)] hover:bg-[var(--atlas-exception)] hover:text-white"
+                >
+                  查看历史样例
+                </button>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={onOpenSources}
+              className="text-[var(--atlas-focus)] underline decoration-[var(--atlas-focus)]/40 underline-offset-2 hover:text-[var(--atlas-ink)]"
+            >
+              数据来源
+            </button>
+          </div>
+        </div>
       </div>
-    </header>
+    </div>
   );
 }

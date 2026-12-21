@@ -5,24 +5,33 @@ on:
     branches:
       - main
   workflow_dispatch:
-
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+  workflow_call:
+    inputs:
+      ref_sha:
+        description: 'Exact commit SHA to checkout, verify, build, and deploy'
+        required: false
+        type: string
 
 concurrency:
-  group: "pages"
-  cancel-in-progress: true
+  group: "pages-production"
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      resolved_sha: ${{ steps.meta.outputs.sha }}
+      market_sha256: ${{ steps.meta.outputs.market_sha256 }}
+      macro_sha256: ${{ steps.meta.outputs.macro_sha256 }}
     steps:
-      - name: Checkout
+      - name: Checkout exact commit
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref_sha || github.sha }}
 
-      - name: Setup Node.js
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -31,8 +40,29 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Run production data, quality & valuation verification
+        run: |
+          node scripts/verify_gold_mines.mjs
+          node scripts/verify_market_quality.mjs
+          node scripts/verify_valuation.mjs
+
       - name: Build production bundle
         run: npm run build
+
+      - name: Generate release manifest & verify dist hygiene
+        env:
+          EXPECTED_REF_SHA: ${{ inputs.ref_sha || github.sha }}
+        run: node scripts/generate_manifest.mjs
+
+      - name: Record build metadata
+        id: meta
+        run: |
+          SHA=$(git rev-parse HEAD)
+          MSHA=$(node -e "console.log(JSON.parse(require('fs').readFileSync('dist/release-manifest.json','utf8')).marketSnapshotSha256 || '')")
+          MACRO_SHA=$(node -e "console.log(JSON.parse(require('fs').readFileSync('dist/release-manifest.json','utf8')).macroAlphaSha256 || '')")
+          echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
+          echo "market_sha256=${MSHA}" >> "$GITHUB_OUTPUT"
+          echo "macro_sha256=${MACRO_SHA}" >> "$GITHUB_OUTPUT"
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -48,7 +78,48 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     needs: build
+    permissions:
+      pages: write
+      id-token: write
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Post-deploy CDN manifest & JSON hash verification
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          EXPECTED_SHA: ${{ needs.build.outputs.resolved_sha }}
+          EXPECTED_MARKET_SHA256: ${{ needs.build.outputs.market_sha256 }}
+          EXPECTED_MACRO_SHA256: ${{ needs.build.outputs.macro_sha256 }}
+        run: |
+          BASE_URL="${PAGE_URL%/}"
+          for attempt in 1 2 3 4 5; do
+            TS=$(date +%s)
+            echo "Verification attempt ${attempt}/5 against ${BASE_URL}"
+            MANIFEST=$(curl -fsSL "${BASE_URL}/release-manifest.json?ts=${TS}" || true)
+            if [ -n "$MANIFEST" ]; then
+              LIVE_SHA=$(echo "$MANIFEST" | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.sourceSha || '');" 2>/dev/null || true)
+              LIVE_MSHA=$(echo "$MANIFEST" | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.marketSnapshotSha256 || '');" 2>/dev/null || true)
+              LIVE_MACRO_SHA=$(echo "$MANIFEST" | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.macroAlphaSha256 || '');" 2>/dev/null || true)
+
+              curl -fsSL "${BASE_URL}/data/market_snapshot.json?ts=${TS}" -o /tmp/live_market_snapshot.json || true
+              curl -fsSL "${BASE_URL}/data/macro_alpha.json?ts=${TS}" -o /tmp/live_macro_alpha.json || true
+
+              ACTUAL_MSHA=$(node -e "const fs=require('fs'),c=require('crypto'); if(fs.existsSync('/tmp/live_market_snapshot.json')) console.log(c.createHash('sha256').update(fs.readFileSync('/tmp/live_market_snapshot.json')).digest('hex'));" 2>/dev/null || true)
+              ACTUAL_MACRO_SHA=$(node -e "const fs=require('fs'),c=require('crypto'); if(fs.existsSync('/tmp/live_macro_alpha.json')) console.log(c.createHash('sha256').update(fs.readFileSync('/tmp/live_macro_alpha.json')).digest('hex'));" 2>/dev/null || true)
+
+              if [ "$LIVE_SHA" = "$EXPECTED_SHA" ] \
+                && [ "$LIVE_MSHA" = "$EXPECTED_MARKET_SHA256" ] \
+                && [ "$ACTUAL_MSHA" = "$EXPECTED_MARKET_SHA256" ] \
+                && [ "$LIVE_MACRO_SHA" = "$EXPECTED_MACRO_SHA256" ] \
+                && [ "$ACTUAL_MACRO_SHA" = "$EXPECTED_MACRO_SHA256" ]; then
+                echo "Post-deploy readback PASS: SHA=${LIVE_SHA}, marketSha256=${ACTUAL_MSHA}, macroSha256=${ACTUAL_MACRO_SHA}"
+                exit 0
+              fi
+              echo "Mismatch: LIVE_SHA=${LIVE_SHA} vs ${EXPECTED_SHA}; ACTUAL_MSHA=${ACTUAL_MSHA} vs ${EXPECTED_MARKET_SHA256}; ACTUAL_MACRO_SHA=${ACTUAL_MACRO_SHA} vs ${EXPECTED_MACRO_SHA256}"
+            fi
+            sleep 10
+          done
+          echo "::error::Post-deploy readback mismatch or timeout. Rollback procedure: run workflow_dispatch on Deploy to GitHub Pages from the previous known-good commit SHA."
+          exit 1

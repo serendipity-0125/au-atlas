@@ -8,17 +8,15 @@ import {
   type MacroAlphaPayload,
 } from '../utils/kalmanGoldEngine';
 
-interface MacroAlphaLabPageProps {
-  snapshot: MarketSnapshot;
-  macroData: MacroAlphaPayload;
-}
-
 type MacroTab = 'kalman' | 'flows';
 
 export function MacroAlphaLabPage({
   snapshot,
   macroData,
-}: MacroAlphaLabPageProps) {
+}: {
+  snapshot: MarketSnapshot | null;
+  macroData: MacroAlphaPayload;
+}) {
   const [subTab, setSubTab] = useState<MacroTab>('kalman');
 
   // --- Kalman Filter Hyperparameters ---
@@ -65,10 +63,15 @@ export function MacroAlphaLabPage({
     sovereignRetentionPct,
   ]);
 
-  const inspectedPt: KalmanPoint | null =
+  const inspectedIdx =
     hoveredIdx !== null && kalmanResult.points[hoveredIdx]
-      ? kalmanResult.points[hoveredIdx]
-      : latestPt;
+      ? hoveredIdx
+      : kalmanResult.points.length - 1;
+  const inspectedPt: KalmanPoint | null = kalmanResult.points[inspectedIdx] ?? latestPt;
+  const inspectedObs =
+    inspectedIdx >= 0 && macroData.monthlySeries[inspectedIdx]
+      ? macroData.monthlySeries[inspectedIdx]
+      : null;
 
   const latestCot: CftcCotWeek | null =
     macroData.cftcWeeklyCot[macroData.cftcWeeklyCot.length - 1] ?? null;
@@ -78,20 +81,20 @@ export function MacroAlphaLabPage({
     ] ?? null;
 
   return (
-    <main className="fixed top-12 right-0 bottom-0 left-0 z-20 overflow-y-auto bg-[var(--bg-paper)] text-[var(--ink-primary)]">
-      {/* Sticky Top Sub-Navigation */}
-      <div className="sticky top-0 z-20 border-b border-[var(--border-strong)] bg-[var(--bg-paper)]/95 px-6 py-2.5">
-        <div className="mx-auto flex max-w-[1260px] flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1 border border-[var(--border-strong)] bg-[var(--bg-surface)] p-0.5 text-xs">
+    <main className="min-h-[calc(100vh-56px)] bg-[var(--atlas-paper)] text-[var(--atlas-text)]">
+      {/* Sub-Navigation & Research Experiment Disclaimer */}
+      <div className="border-b border-[var(--atlas-line)] bg-[var(--atlas-paper)] px-4 py-3 sm:px-8">
+        <div className="mx-auto flex max-w-[1540px] flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1 border border-[var(--atlas-line)] bg-white p-0.5 text-xs">
             {(
               [
                 {
                   key: 'kalman',
-                  label: '01 · 实际利率脱钩与卡尔曼滤波 (Kalman) 残差定价实验室',
+                  label: '研究实验 · 实际利率脱钩与卡尔曼滤波残差',
                 },
                 {
                   key: 'flows',
-                  label: '02 · 全球央行购金 + 黄金 ETF + CFTC 投机持仓三维资金流',
+                  label: '研究实验 · 央行购金 / ETF / CFTC 持仓',
                 },
               ] as const
             ).map((t) => (
@@ -101,8 +104,8 @@ export function MacroAlphaLabPage({
                 onClick={() => setSubTab(t.key)}
                 className={`px-3 py-1.5 font-semibold transition ${
                   subTab === t.key
-                    ? 'bg-[var(--ink-primary)] text-[var(--bg-surface)]'
-                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                    ? 'bg-[var(--atlas-ink)] text-white'
+                    : 'text-[var(--atlas-muted)] hover:text-[var(--atlas-text)]'
                 }`}
               >
                 {t.label}
@@ -110,31 +113,34 @@ export function MacroAlphaLabPage({
             ))}
           </div>
 
-          <div className="font-mono-num text-[11px] text-[var(--ink-muted)]">
-            真实月度样本 {macroData.monthlyCount} 期 (2012–至今) · CFTC 实盘周报{' '}
-            {macroData.cftcWeeksCount} 周 · 现货金{' '}
-            <strong className="text-[var(--mineral-gold)]">
-              ${Math.round(snapshot.benchmarks.spotGoldUsdOz)}/oz
+          <div className="font-mono-num text-[11px] text-[var(--atlas-muted)]">
+            研究实验模块 · 月度序列 {macroData.monthlyCount} 期（
+            {macroData.monthlySeries.some((m) => Boolean(m.tipsOrigin))
+              ? '已附逐点来源与未来锚点标记'
+              : '存量快照缺逐点来源字段，请运行新版 update_macro_alpha.py'}
+            ）· CFTC 周报 {macroData.cftcWeeksCount} 周（统计日周二 / 发布日周五）· COMEX 代理{' '}
+            <strong className="text-[var(--atlas-ink)]">
+              {snapshot && snapshot.benchmarks.spotGoldUsdOz > 0
+                ? `$${Math.round(snapshot.benchmarks.spotGoldUsdOz)}/oz`
+                : '暂缺'}
             </strong>
           </div>
         </div>
       </div>
 
-      <div className="mx-auto max-w-[1260px] space-y-6 px-6 py-6 pb-12">
+      <div className="mx-auto max-w-[1540px] space-y-6 px-4 py-6 pb-12 sm:px-8">
         {/* ==================== SUB-TAB 01: KALMAN FILTER MACRO LAB ==================== */}
         {subTab === 'kalman' && (
           <div className="space-y-6">
-            <header className="border-b-2 border-[var(--ink-primary)] pb-4">
-              <div className="font-mono-num text-[10.5px] font-semibold tracking-widest text-[var(--mineral-gold)] uppercase">
-                STATE-SPACE KALMAN FILTER · REAL INTEREST RATE DECOUPLING & SOVEREIGN PREMIUM DECOMPOSITION
+            <header className="border-b-2 border-[var(--atlas-ink)] pb-4">
+              <div className="font-mono-num text-[11px] font-semibold tracking-wider text-[var(--atlas-exception)]">
+                研究实验 · 非方向性交易建议 · 区分先验一步预测与后验状态滤波
               </div>
-              <h1 className="font-serif-editorial mt-1 text-2xl font-bold">
-                2012–2026 实际利率定价锚裂变：状态空间卡尔曼滤波与主权去美元化残差剥离
+              <h1 className="font-serif-editorial mt-1 text-2xl font-bold text-[var(--atlas-text)]">
+                实际利率定价锚与卡尔曼滤波残差实验（2012–2026）
               </h1>
-              <p className="mt-1.5 max-w-4xl text-xs leading-relaxed text-[var(--ink-secondary)]">
-                2012–2021 年间，美国 10 年期 TIPS 实际利率与美元指数对金价拥有极高解释力（每 100bp 实际利率上行压制金价约 $
-                {Math.abs(Math.round(kalmanResult.oldRegimeParams.betaTips))}
-                /oz）。2022 年俄乌冲突触发西方冻结主权外汇储备后，美联储激进加息推升实际利率突破 +2.0%，金价却逆势创出历史新高。本实验室利用<strong>三状态时变参数卡尔曼滤波（TVP Kalman Filter）</strong>在浏览器实时分解「传统欧美实际利率定价锚」「时变主权购金结构性溢价（$/oz）」与「短期交易超买/超卖新息 Z-Score」。
+              <p className="mt-1.5 max-w-4xl text-xs leading-relaxed text-[var(--atlas-muted)]">
+                说明：本页用于事后结构诊断。当 FRED 10Y TIPS 原始观测不可达时，历史序列可能采用名义利率减盈亏平衡通胀代理或事后锚点插值，使用未来锚点的插值仅用于事后描述，不可作为样本外预测依据。当期观测参与更新后的滤波值属于后验拟合而非前瞻预测；未经交叉核验的序列均标为研究实验。
               </p>
             </header>
 
@@ -309,22 +315,35 @@ export function MacroAlphaLabPage({
 
                 {inspectedPt && (
                   <div className="border border-[var(--border-subtle)] bg-[var(--bg-paper)] px-3 py-1 font-mono-num text-[11px]">
-                    <strong>{inspectedPt.ym}</strong> · 真实{' '}
-                    <strong>${inspectedPt.actualGold}</strong> · 卡尔曼{' '}
-                    <strong className="text-[var(--mineral-gold)]">
-                      ${inspectedPt.kalmanFilteredGold}
-                    </strong>{' '}
-                    · 旧范式{' '}
-                    <strong className="text-[var(--iron-rust)]">
-                      ${inspectedPt.oldRegimeFairGold}
-                    </strong>{' '}
-                    · 主权溢价{' '}
-                    <strong className="text-[var(--copper-green)]">
-                      {inspectedPt.sovereignPremiumUsd >= 0 ? '+' : ''}$
-                      {inspectedPt.sovereignPremiumUsd}
-                    </strong>{' '}
-                    (TIPS {inspectedPt.tips10yPct.toFixed(2)}%, DXY{' '}
-                    {inspectedPt.broadUsd.toFixed(1)})
+                    <div>
+                      <strong>{inspectedPt.ym}</strong> · 真实{' '}
+                      <strong>${inspectedPt.actualGold}</strong> · 卡尔曼{' '}
+                      <strong className="text-[var(--mineral-gold)]">
+                        ${inspectedPt.kalmanFilteredGold}
+                      </strong>{' '}
+                      · 旧范式{' '}
+                      <strong className="text-[var(--iron-rust)]">
+                        ${inspectedPt.oldRegimeFairGold}
+                      </strong>{' '}
+                      · 主权溢价{' '}
+                      <strong className="text-[var(--copper-green)]">
+                        {inspectedPt.sovereignPremiumUsd >= 0 ? '+' : ''}$
+                        {inspectedPt.sovereignPremiumUsd}
+                      </strong>{' '}
+                      (TIPS {inspectedPt.tips10yPct.toFixed(2)}%, DXY{' '}
+                      {inspectedPt.broadUsd.toFixed(1)})
+                    </div>
+                    <div className="mt-0.5 text-[10px] text-[var(--ink-muted)]">
+                      逐点溯源：TIPS={inspectedObs?.tipsOrigin ?? '存量未标'} · BEI=
+                      {inspectedObs?.beiOrigin ?? '存量未标'} · USD=
+                      {inspectedObs?.usdOrigin ?? '存量未标'} · 未来锚点=
+                      {inspectedObs?.usesFutureAnchor === undefined
+                        ? '存量未标'
+                        : inspectedObs.usesFutureAnchor
+                          ? '是(仅事后描述)'
+                          : '否'}
+                      {inspectedObs?.availableAt ? ` · 可得日 ${inspectedObs.availableAt}` : ''}
+                    </div>
                   </div>
                 )}
               </div>
@@ -526,7 +545,8 @@ export function MacroAlphaLabPage({
                   <strong className="font-mono-num">
                     {latestCot?.mmNetPctOi ?? 0}%
                   </strong>
-                  。
+                  （统计日周二 {latestCot?.reportDate ?? latestCot?.date ?? '—'} · 发布日周五{' '}
+                  {latestCot?.releaseDate ?? '存量未标'}）。
                 </div>
               </div>
             </section>

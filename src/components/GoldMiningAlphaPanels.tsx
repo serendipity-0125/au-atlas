@@ -473,11 +473,17 @@ const STREAMED_ATLAS_MINES: {
 export function ReserveCliffAndRoyaltyPanel({
   snapshot,
   royaltyPeers,
+  macroStatus = 'ready',
+  macroError = null,
+  onRetryMacro,
   onOpenCompanyProfile,
   onSelectMineOnMap,
 }: {
   snapshot: MarketSnapshot;
   royaltyPeers: RoyaltyPeerQuote[];
+  macroStatus?: 'loading' | 'ready' | 'error';
+  macroError?: string | null;
+  onRetryMacro?: () => void;
   onOpenCompanyProfile: (companyGroup: string) => void;
   onSelectMineOnMap: (mine: GoldMine) => void;
 }) {
@@ -486,24 +492,24 @@ export function ReserveCliffAndRoyaltyPanel({
   const valRows = useMemo(
     () =>
       computeCompanyValuationRows(snapshot, {
-        spotGoldUsdOz: spotGold,
+        referenceGoldUsdOz: spotGold,
         useJurisdictionTieredWacc: true,
         uniformWaccPct: 9.0,
         effectiveTaxRatePct: 26,
         corporateOverheadPct: 6,
         onlyPureGoldMiners: false,
-      }).filter((r) => r.isListed),
+      }).filter((r) => r.canRank && r.marketCapUsdM !== null && r.netDebtUsdM !== null),
     [snapshot, spotGold]
   );
 
-  // Split into Hungry Acquirers vs High-Value M&A Targets
+  // Split into potential acquirers vs long-life targets
   const acquirers = useMemo(() => {
     return valRows
       .filter(
         (r) =>
-          r.marketCapUsdM >= 6500 &&
+          (r.marketCapUsdM ?? 0) >= 6500 &&
           (r.corpReservesTonnes / Math.max(0.5, r.corpMinedTonnes) <= 16.5 ||
-            r.netDebtUsdM / Math.max(100, r.marketCapUsdM) < 0.15)
+            (r.netDebtUsdM ?? 0) / Math.max(100, r.marketCapUsdM ?? 100) < 0.15)
       )
       .sort((a, b) => {
         const lifeA = a.corpReservesTonnes / Math.max(0.5, a.corpMinedTonnes);
@@ -517,13 +523,13 @@ export function ReserveCliffAndRoyaltyPanel({
     return valRows
       .filter(
         (r) =>
-          r.marketCapUsdM >= 250 &&
-          r.marketCapUsdM <= 11000 &&
+          (r.marketCapUsdM ?? 0) >= 250 &&
+          (r.marketCapUsdM ?? 0) <= 11000 &&
           r.profile.grossProfitMix.minedGoldPct >= 65 &&
           (r.corpReservesTonnes / Math.max(0.3, r.corpMinedTonnes) >= 12 ||
-            r.discountToSpotPct >= 18)
+            (r.deviationPct !== null && r.deviationPct <= -15))
       )
-      .sort((a, b) => b.discountToSpotPct - a.discountToSpotPct)
+      .sort((a, b) => (a.deviationPct ?? 999) - (b.deviationPct ?? 999))
       .slice(0, 9);
   }, [valRows]);
 
@@ -556,7 +562,7 @@ export function ReserveCliffAndRoyaltyPanel({
       <section className="border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5">
         <div className="border-b border-[var(--border-hairline)] pb-3">
           <div className="font-mono-num text-[10px] font-semibold tracking-wider text-[var(--mineral-gold)] uppercase">
-            RESERVE DEPLETION CLIFF & M&A PAIRING ENGINE · 储量枯竭悬崖与全球矿业并购配对矩阵
+            MINE LIFE &amp; M&amp;A PAIRING · 按当前产量可开采年数与并购结构对照
           </div>
           <h2 className="font-serif-editorial mt-0.5 text-lg font-bold">
             38 家上市金企静态储采寿命（R/P 年）vs 市场隐含金价折价率（筛选“缺储多金买家”与“长寿命折价猎物”）
@@ -591,7 +597,7 @@ export function ReserveCliffAndRoyaltyPanel({
                   const rp =
                     r.corpReservesTonnes / Math.max(0.5, r.corpMinedTonnes);
                   const ndRatio =
-                    (r.netDebtUsdM / Math.max(100, r.marketCapUsdM)) * 100;
+                    ((r.netDebtUsdM ?? 0) / Math.max(100, r.marketCapUsdM ?? 100)) * 100;
                   return (
                     <tr key={r.profile.companyGroup}>
                       <td className="py-1.5">
@@ -609,7 +615,7 @@ export function ReserveCliffAndRoyaltyPanel({
                         </span>
                       </td>
                       <td className="px-2 py-1.5 text-right font-mono-num">
-                        ${(r.marketCapUsdM / 1000).toFixed(1)}B
+                        ${((r.marketCapUsdM ?? 0) / 1000).toFixed(1)}B
                       </td>
                       <td
                         className="px-2 py-1.5 text-right font-mono-num"
@@ -665,14 +671,16 @@ export function ReserveCliffAndRoyaltyPanel({
                         </span>
                       </td>
                       <td className="px-2 py-1.5 text-right font-mono-num">
-                        ${(r.marketCapUsdM / 1000).toFixed(2)}B
+                        ${((r.marketCapUsdM ?? 0) / 1000).toFixed(2)}B
                       </td>
                       <td className="px-2 py-1.5 text-right font-mono-num font-semibold">
                         {rp.toFixed(1)} 年
                       </td>
-                      <td className="py-1.5 text-right font-mono-num font-bold text-[var(--copper-green)]">
-                        +{r.discountToSpotPct.toFixed(1)}% ($
-                        {r.impliedGoldUsdOz})
+                      <td className="py-1.5 text-right font-mono-num font-bold text-[var(--atlas-focus)]">
+                        {r.deviationPct !== null
+                          ? `${r.deviationPct > 0 ? '+' : ''}${r.deviationPct.toFixed(1)}%`
+                          : '—'}{' '}
+                        (${r.impliedGoldUsdOz ?? '—'})
                       </td>
                     </tr>
                   );
@@ -697,104 +705,105 @@ export function ReserveCliffAndRoyaltyPanel({
           </p>
         </div>
 
-        {/* Live Royalty Big 3 Table */}
+        {/* Royalty Big 3 Table — ZERO hardcoded fallback stock prices (P0-4) */}
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full border-collapse text-xs">
-            <thead>
-              <tr className="border-y border-[var(--border-strong)] bg-[var(--bg-subtle)] text-left text-[10.5px] text-[var(--ink-muted)]">
-                <th className="py-2 pr-2">全球金属流三巨头</th>
-                <th className="px-2 py-2 text-right">实盘股价</th>
-                <th className="px-2 py-2 text-right">总市值($B)</th>
-                <th className="px-2 py-2 text-right">黄金当量(koz)</th>
-                <th className="px-2 py-2 text-right">提金现金成本</th>
-                <th className="px-2 py-2 text-right">EBITDA利润率</th>
-                <th className="px-2 py-2 text-right">全司员工数</th>
-                <th className="py-2 pl-3">核心抽成旗舰矿山资产组合</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border-hairline)]">
-              {(royaltyPeers.length > 0
-                ? royaltyPeers
-                : [
-                    {
-                      name: 'Wheaton Precious Metals',
-                      ticker: 'WPM',
-                      sharePriceUsd: 132.8,
-                      marketCapUsdM: 60200,
-                      evUsdM: 59380,
-                      sharesM: 453.5,
-                      netDebtUsdM: -820,
-                      geoKoz: 615,
-                      cashCostUsdOz: 445,
-                      ebitdaMarginPct: 81,
-                      employees: 44,
-                      flagshipStreams:
-                        'Salobo / Peñasquito / Antamina / Constancia',
-                    },
-                    {
-                      name: 'Franco-Nevada',
-                      ticker: 'FNV',
-                      sharePriceUsd: 257.2,
-                      marketCapUsdM: 49500,
-                      evUsdM: 48050,
-                      sharesM: 192.5,
-                      netDebtUsdM: -1450,
-                      geoKoz: 485,
-                      cashCostUsdOz: 365,
-                      ebitdaMarginPct: 83,
-                      employees: 42,
-                      flagshipStreams:
-                        'Cobre Panamá / Antamina / Candelaria / Detour Lake',
-                    },
-                    {
-                      name: 'Royal Gold',
-                      ticker: 'RGLD',
-                      sharePriceUsd: 261.6,
-                      marketCapUsdM: 17200,
-                      evUsdM: 17080,
-                      sharesM: 65.8,
-                      netDebtUsdM: -120,
-                      geoKoz: 310,
-                      cashCostUsdOz: 415,
-                      ebitdaMarginPct: 79,
-                      employees: 31,
-                      flagshipStreams:
-                        'Mount Milligan / Pueblo Viejo / Cortez / Khoemacau',
-                    },
-                  ]
-              ).map((rp) => (
-                <tr key={rp.ticker} className="hover:bg-[var(--bg-paper)]">
-                  <td className="py-2 pr-2 font-bold">
-                    {rp.name}{' '}
-                    <span className="font-mono-num text-[10.5px] text-[var(--mineral-gold)]">
-                      ({rp.ticker})
-                    </span>
-                  </td>
-                  <td className="px-2 py-2 text-right font-mono-num">
-                    ${rp.sharePriceUsd.toFixed(2)}
-                  </td>
-                  <td className="px-2 py-2 text-right font-mono-num font-bold">
-                    ${(rp.marketCapUsdM / 1000).toFixed(1)}B
-                  </td>
-                  <td className="px-2 py-2 text-right font-mono-num">
-                    {rp.geoKoz}
-                  </td>
-                  <td className="px-2 py-2 text-right font-mono-num font-bold text-[var(--copper-green)]">
-                    ${rp.cashCostUsdOz}/oz
-                  </td>
-                  <td className="px-2 py-2 text-right font-mono-num font-bold">
-                    {rp.ebitdaMarginPct}%
-                  </td>
-                  <td className="px-2 py-2 text-right font-mono-num">
-                    {rp.employees} 人
-                  </td>
-                  <td className="py-2 pl-3 text-[11px] text-[var(--ink-secondary)]">
-                    {rp.flagshipStreams}
-                  </td>
+          {macroStatus === 'loading' ? (
+            <div className="border border-[var(--atlas-line)] bg-white p-4 font-mono-num text-xs text-[var(--atlas-muted)]">
+              正在加载金属流公司行情快照...
+            </div>
+          ) : macroStatus === 'error' || royaltyPeers.length === 0 ? (
+            <div
+              role="alert"
+              className="border-l-2 border-[var(--atlas-exception)] bg-[#efe8dc] p-4 text-xs text-[#76402e]"
+            >
+              <div className="font-semibold">
+                未获取到金属流公司行情数据（已阻断硬编码替代股价）
+              </div>
+              <p className="mt-1">
+                {macroError ?? 'macro_alpha.json 缺失或 royaltyPeers 为空，页面不再填入虚构/硬编码参考股价与市值。'}
+              </p>
+              {onRetryMacro && (
+                <button
+                  type="button"
+                  onClick={onRetryMacro}
+                  className="mt-2.5 border border-[#76402e] bg-white px-3 py-1 font-semibold text-[#76402e] hover:bg-[#76402e] hover:text-white"
+                >
+                  重试加载宏观与金属流数据
+                </button>
+              )}
+            </div>
+          ) : (
+            <table className="w-full border-collapse text-xs">
+              <thead>
+                <tr className="border-y border-[var(--border-strong)] bg-[var(--bg-subtle)] text-left text-[10.5px] text-[var(--ink-muted)]">
+                  <th className="py-2 pr-2">全球金属流三巨头</th>
+                  <th className="px-2 py-2 text-right">抓取参考价(USD)</th>
+                  <th className="px-2 py-2 text-right">估算市值($B)</th>
+                  <th className="px-2 py-2 text-right">行情状态</th>
+                  <th className="px-2 py-2 text-right">黄金当量(koz)</th>
+                  <th className="px-2 py-2 text-right">提金现金成本</th>
+                  <th className="px-2 py-2 text-right">EBITDA利润率</th>
+                  <th className="px-2 py-2 text-right">全司员工数</th>
+                  <th className="py-2 pl-3">核心抽成旗舰矿山资产组合</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-hairline)]">
+                {royaltyPeers.map((rp) => {
+                  const hasPrice =
+                    typeof rp.sharePriceUsd === 'number' &&
+                    Number.isFinite(rp.sharePriceUsd) &&
+                    rp.sharePriceUsd > 0;
+                  const hasMcap =
+                    hasPrice &&
+                    typeof rp.marketCapUsdM === 'number' &&
+                    Number.isFinite(rp.marketCapUsdM) &&
+                    rp.marketCapUsdM > 0;
+                  const statusLabel =
+                    rp.quoteStatus === 'missing' || !hasPrice
+                      ? '缺失'
+                      : rp.quoteStatus === 'cached'
+                        ? '缓存'
+                        : rp.observedAtUtc
+                          ? `已抓取 ${rp.observedAtUtc.slice(0, 10)}`
+                          : '快照参考（时效待核）';
+                  return (
+                    <tr key={rp.ticker} className="hover:bg-[var(--bg-paper)]">
+                      <td className="py-2 pr-2 font-bold">
+                        {rp.name}{' '}
+                        <span className="font-mono-num text-[10.5px] text-[var(--mineral-gold)]">
+                          ({rp.ticker})
+                        </span>
+                      </td>
+                      <td className="px-2 py-2 text-right font-mono-num">
+                        {hasPrice ? `$${rp.sharePriceUsd!.toFixed(2)}` : '缺失'}
+                      </td>
+                      <td className="px-2 py-2 text-right font-mono-num font-bold">
+                        {hasMcap ? `$${(rp.marketCapUsdM! / 1000).toFixed(1)}B` : '缺失'}
+                      </td>
+                      <td className="px-2 py-2 text-right font-mono-num text-[10.5px] text-[var(--ink-muted)]">
+                        {statusLabel}
+                      </td>
+                      <td className="px-2 py-2 text-right font-mono-num">
+                        {rp.geoKoz}
+                      </td>
+                      <td className="px-2 py-2 text-right font-mono-num font-bold text-[var(--copper-green)]">
+                        ${rp.cashCostUsdOz}/oz
+                      </td>
+                      <td className="px-2 py-2 text-right font-mono-num font-bold">
+                        {rp.ebitdaMarginPct}%
+                      </td>
+                      <td className="px-2 py-2 text-right font-mono-num">
+                        {rp.employees} 人
+                      </td>
+                      <td className="py-2 pl-3 text-[11px] text-[var(--ink-secondary)]">
+                        {rp.flagshipStreams}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
         </div>
 
         {/* Cost-Inflation Immunity Interactive Stress Test + Streamed Atlas Mines */}
@@ -1333,10 +1342,12 @@ function ReserveCliffScatterSvg({
         {rows.map((r) => {
           const rp = r.corpReservesTonnes / Math.max(0.3, r.corpMinedTonnes);
           const cx = xOf(rp);
-          const cy = yOf(r.discountToSpotPct);
+          const devVal = r.deviationPct !== null ? -r.deviationPct : 0;
+          const cy = yOf(devVal);
+          const mcap = r.marketCapUsdM ?? 0;
           const rad = Math.max(
             4.5,
-            Math.min(13, 3.5 + Math.sqrt(r.marketCapUsdM / 1000) * 1.35)
+            Math.min(13, 3.5 + Math.sqrt(mcap / 1000) * 1.35)
           );
           const isCn =
             r.profile.marketCategory === 'A_SHARE' ||
@@ -1357,7 +1368,7 @@ function ReserveCliffScatterSvg({
                 stroke="#1A1A18"
                 strokeWidth="0.9"
               />
-              {(r.marketCapUsdM >= 7500 || r.discountToSpotPct >= 38 || rp >= 32) && (
+              {(mcap >= 7500 || devVal >= 38 || rp >= 32) && (
                 <text
                   x={cx}
                   y={cy - rad - 2}

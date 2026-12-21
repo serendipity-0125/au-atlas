@@ -1,15 +1,24 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { MarketSnapshot } from '../types/market';
+import type { NormalizedMarketSnapshot } from '../utils/marketQuality';
+import { partitionByEligibility, translateQualityReason } from '../utils/marketQuality';
 import { COPPER_MINES } from '../data/copperMines';
+import { serializeCsvWithBom, triggerCsvDownload } from '../utils/assetAccounting';
 import {
   computeCopperCompanyValuationRows,
+  computeCopperSmelterEconomics,
   LB_PER_TONNE,
   simulateDynamicCopperCostCurve,
   type CopperCompanyValuationRow,
 } from '../utils/copperValuationEngine';
 
 interface CopperValuationPageProps {
-  snapshot: MarketSnapshot;
+  snapshot: MarketSnapshot | null;
+  normalized?: NormalizedMarketSnapshot | null;
+  isDemoMode?: boolean;
+  snapshotError?: string | null;
+  onRetrySnapshot?: () => void;
+  onEnterDemoMode?: () => void;
   onOpenCompanyProfile: (companyGroup: string) => void;
   onFilterCompanyOnMap: (companyGroup: string) => void;
 }
@@ -26,78 +35,160 @@ type SortKey =
 
 export function CopperValuationPage({
   snapshot,
+  normalized,
+  isDemoMode = false,
+  snapshotError = null,
+  onRetrySnapshot,
+  onEnterDemoMode,
   onOpenCompanyProfile,
   onFilterCompanyOnMap,
 }: CopperValuationPageProps) {
   const [subTab, setSubTab] = useState<SubTab>('sotp');
 
-  // --- Tab 1: SOTP Implied Copper Price State ---
+  // --- Tab 1: Implied Copper Price State (Round 3 Fix 2: default 'snapshot' benchmark gating!) ---
   const [spotCopperUsdTon, setSpotCopperUsdTon] = useState<number>(
-    snapshot.benchmarks.spotCopperUsdTon || 12100
+    normalized?.benchmarks.copperFuturesProxyTon.value ??
+      snapshot?.benchmarks.spotCopperUsdTon ??
+      11945
   );
+  const [benchmarkMode, setBenchmarkMode] = useState<'snapshot' | 'manual'>('snapshot');
   const [useTieredWacc, setUseTieredWacc] = useState<boolean>(true);
   const [uniformWaccPct, setUniformWaccPct] = useState<number>(9.5);
   const [taxRatePct, setTaxRatePct] = useState<number>(28);
   const [gaPct, setGaPct] = useState<number>(4);
   const [onlyHighPurity, setOnlyHighPurity] = useState<boolean>(false);
-  const [sortKey, setSortKey] = useState<SortKey>('discountDesc');
+  const [includeScenarioSamples, setIncludeScenarioSamples] = useState<boolean>(false);
+  const [sortKey, setSortKey] = useState<SortKey>('impliedAsc');
   const [hoveredGroup, setHoveredGroup] = useState<string | null>(null);
 
-  const valuationRows = useMemo(() => {
-    const raw = computeCopperCompanyValuationRows(snapshot, {
-      spotCopperUsdTon,
+  useEffect(() => {
+    const liveCu = normalized?.benchmarks.copperFuturesProxyTon.value;
+    if (liveCu && liveCu > 0 && benchmarkMode === 'snapshot') {
+      setSpotCopperUsdTon(liveCu);
+    }
+  }, [normalized?.benchmarks.copperFuturesProxyTon.value, benchmarkMode]);
+
+  const copperBenchmarkReliable =
+    benchmarkMode === 'manual' || Boolean(normalized?.benchmarks.copperBenchmarkFresh);
+
+  useEffect(() => {
+    if (!copperBenchmarkReliable && sortKey === 'discountDesc') {
+      setSortKey('impliedAsc');
+    }
+  }, [copperBenchmarkReliable, sortKey]);
+
+  const valuationPartition = useMemo(() => {
+    const source = normalized ?? snapshot;
+    if (!source) {
+      return { eligibleRows: [] as CopperCompanyValuationRow[], scenarioRows: [] as CopperCompanyValuationRow[], excludedRows: [] as CopperCompanyValuationRow[], reasonCounts: {} as Record<string, number> };
+    }
+    const raw = computeCopperCompanyValuationRows(source, {
+      referenceCopperUsdTon: spotCopperUsdTon,
       useJurisdictionTieredWacc: useTieredWacc,
       uniformWaccPct,
       effectiveTaxRatePct: taxRatePct,
       corporateOverheadPct: gaPct,
       onlyHighPurityCopperMiners: onlyHighPurity,
+      benchmarkSource: benchmarkMode,
     });
+    return partitionByEligibility(raw);
+  }, [
+    normalized,
+    snapshot,
+    spotCopperUsdTon,
+    benchmarkMode,
+    useTieredWacc,
+    uniformWaccPct,
+    taxRatePct,
+    gaPct,
+    onlyHighPurity,
+  ]);
 
-    const listed = raw.filter((r) => r.isListed);
-    const unlisted = raw.filter((r) => !r.isListed);
+  const activePoolRows = useMemo(
+    () =>
+      includeScenarioSamples
+        ? [...valuationPartition.eligibleRows, ...valuationPartition.scenarioRows]
+        : valuationPartition.eligibleRows,
+    [valuationPartition, includeScenarioSamples]
+  );
 
+  const valuationRows = useMemo(() => {
+    const listed = [...activePoolRows];
     listed.sort((a, b) => {
       switch (sortKey) {
         case 'impliedAsc':
-          return a.impliedCopperUsdTon - b.impliedCopperUsdTon;
+          return (a.impliedCopperUsdTonExact ?? 9e9) - (b.impliedCopperUsdTonExact ?? 9e9);
         case 'discountDesc':
-          return b.discountToSpotPct - a.discountToSpotPct;
+          return (a.deviationPct ?? 9e9) - (b.deviationPct ?? 9e9);
         case 'evResAsc':
-          return a.evPerReserveTon - b.evPerReserveTon;
+          return (a.evPerReserveTon ?? 9e9) - (b.evPerReserveTon ?? 9e9);
         case 'evOutAsc':
-          return a.evPerOutputTon - b.evPerOutputTon;
+          return (a.evPerOutputTon ?? 9e9) - (b.evPerOutputTon ?? 9e9);
         case 'mcapDesc':
-          return b.marketCapUsdM - a.marketCapUsdM;
+          return (b.marketCapUsdM ?? -1) - (a.marketCapUsdM ?? -1);
         case 'minedDesc':
           return b.corpMinedKt - a.corpMinedKt;
         case 'c1Asc':
           return a.corpC1UsdLb - b.corpC1UsdLb;
       }
     });
+    return listed;
+  }, [activePoolRows, sortKey]);
 
-    return [...listed, ...unlisted];
-  }, [
-    snapshot,
-    spotCopperUsdTon,
-    useTieredWacc,
-    uniformWaccPct,
-    taxRatePct,
-    gaPct,
-    onlyHighPurity,
-    sortKey,
-  ]);
+  const listedRows = activePoolRows;
 
-  const listedRows = useMemo(
-    () => valuationRows.filter((r) => r.isListed),
-    [valuationRows]
-  );
+  const handleExportCopperCsv = () => {
+    const headers = [
+      '公司名称',
+      '代码',
+      '准入分层',
+      '总市值(百万美元)',
+      '矿铜纯度(%)',
+      '分配至铜EV(百万美元)',
+      '自产铜(万吨)',
+      '净C1(USD/lb)',
+      'WACC(%)',
+      '隐含长期铜价(USD/t)',
+      '基准来源模式',
+      '比较基准铜价(USD/t)',
+      '相对基准偏离(%)',
+      '快照时点(UTC)',
+      '降级或隔离原因',
+    ];
+    const rowsData = valuationRows.map((r) => [
+      r.profile.companyGroup,
+      r.profile.primaryTicker,
+      r.quality.eligibility,
+      r.marketCapUsdM !== null ? Number(r.marketCapUsdM.toFixed(1)) : null,
+      r.copperPurityPct,
+      r.evCopperUsdM !== null ? Number(r.evCopperUsdM.toFixed(1)) : null,
+      Number((r.corpMinedKt / 10).toFixed(2)),
+      r.corpC1UsdLb,
+      r.appliedWaccPct,
+      r.impliedCopperUsdTon,
+      benchmarkMode === 'manual'
+        ? '手动情景基准'
+        : copperBenchmarkReliable
+          ? '快照基准(已核)'
+          : '快照基准(未核已暂停)',
+      copperBenchmarkReliable ? spotCopperUsdTon : null,
+      r.deviationPct,
+      normalized?.snapshotAtUtc ?? snapshot?.snapshotAtUtc ?? '',
+      r.quality.reasons.map(translateQualityReason).join('；'),
+    ]);
+    triggerCsvDownload(
+      `cu-atlas-comparable-${normalized?.snapshotDate ?? 'snapshot'}.csv`,
+      serializeCsvWithBom(headers, rowsData)
+    );
+  };
 
   const medianImpliedTon = useMemo(() => {
-    if (listedRows.length === 0) return 0;
-    const sorted = [...listedRows]
+    const vals = listedRows
       .map((r) => r.impliedCopperUsdTon)
+      .filter((v): v is number => v !== null)
       .sort((a, b) => a - b);
-    return sorted[Math.floor(sorted.length / 2)];
+    if (vals.length === 0) return 0;
+    return vals[Math.floor(vals.length / 2)];
   }, [listedRows]);
 
   // --- Tab 2: Dynamic Copper C1 Curve State ---
@@ -117,31 +208,43 @@ export function CopperValuationPage({
     [powerShockPct, fxShockPct, byProductShockPct, tcRcDeltaDmt]
   );
 
-  // --- Tab 3: Smelter TC/RC Sandbox + SHFE/LME Parity + Cost Bridge ---
-  const fxUsdCny = snapshot.fx.USDCNY || 6.68;
+  // --- Tab 3: Unit-Verified Smelter TC/RC Sandbox + Decoupled Import Scenario ---
+  const fxUsdCny = snapshot?.fx.USDCNY || 6.71;
   const [spotTcUsdDmt, setSpotTcUsdDmt] = useState<number>(6);
   const [acidRmbTon, setAcidRmbTon] = useState<number>(480);
   const [freeMetalRmb, setFreeMetalRmb] = useState<number>(1180);
   const [smeltOpCostRmb, setSmeltOpCostRmb] = useState<number>(2520);
 
-  const tcRcRevRmb = Math.round(spotTcUsdDmt * 6.05 * fxUsdCny);
-  const acidRevRmb = Math.round(acidRmbTon * 3.5);
-  const totalSmelterRevRmb = tcRcRevRmb + acidRevRmb + freeMetalRmb;
-  const netSmelterMarginRmb = totalSmelterRevRmb - smeltOpCostRmb;
+  const smelterEcon = computeCopperSmelterEconomics({
+    tcUsdPerDmt: spotTcUsdDmt,
+    rcCentsPerLb: spotTcUsdDmt / 10,
+    concentrateGradePct: 26,
+    payableRecoveryPct: 96.5,
+    sulfuricAcidRmbPerTon: acidRmbTon,
+    acidYieldTonPerTonCu: 3.5,
+    freeMetalRmbPerTonCu: freeMetalRmb,
+    smeltOpCostRmbPerTonCu: smeltOpCostRmb,
+    cnyPerUsd: fxUsdCny,
+  });
+  const tcRcRevRmb = Math.round(smelterEcon?.tcRcTotalRmbPerTonCu ?? 0);
+  const acidRevRmb = Math.round(smelterEcon?.acidRevenueRmbPerTonCu ?? 0);
+  const netSmelterMarginRmb = Math.round(smelterEcon?.netCashMarginRmbPerTonCu ?? 0);
 
-  // SHFE vs LME Import Parity
+  // Strictly Decoupled Copper Import Scenario (NO auto-fabricating SHFE from COMEX * FX * 1.13!)
   const [lmeCopperUsd, setLmeCopperUsd] = useState<number>(spotCopperUsdTon);
   const [yangshanPremiumUsd, setYangshanPremiumUsd] = useState<number>(58);
-  const [shfeCopperRmb, setShfeCopperRmb] = useState<number>(
-    Math.round(spotCopperUsdTon * fxUsdCny * 1.132)
-  );
+  const [shfeCopperInputStr, setShfeCopperInputStr] = useState<string>('');
   const [customFxCny, setCustomFxCny] = useState<number>(
     Number(fxUsdCny.toFixed(2))
   );
   const importLandedCostRmb = Math.round(
-    (lmeCopperUsd + yangshanPremiumUsd) * customFxCny * 1.13 + 180
+    (lmeCopperUsd + yangshanPremiumUsd) * customFxCny * 1.13 + 150
   );
-  const importArbRmb = shfeCopperRmb - importLandedCostRmb;
+  const hasUserShfeCopper =
+    shfeCopperInputStr.trim() !== '' && Number(shfeCopperInputStr) > 0;
+  const importArbRmb = hasUserShfeCopper
+    ? Number(shfeCopperInputStr) - importLandedCostRmb
+    : null;
 
   // Domestic RMB/t Cu -> International WoodMac C1 & AISC ($/lb) Bridge
   const [domDirectCostRmbTon, setDomDirectCostRmbTon] = useState<number>(22800);
@@ -161,16 +264,16 @@ export function CopperValuationPage({
   const bridgedAiscUsdLb = bridgedAiscRmbTon / customFxCny / LB_PER_TONNE;
 
   return (
-    <main className="fixed top-12 right-0 bottom-0 left-0 z-20 overflow-y-auto bg-[var(--bg-paper)] text-[var(--ink-primary)]">
+    <main className="min-h-[calc(100vh-54px)] bg-[var(--atlas-paper)] text-[var(--atlas-text)]">
       {/* Sub-Navigation Bar */}
-      <div className="sticky top-0 z-20 border-b border-[var(--border-strong)] bg-[var(--bg-paper)]/95 px-6 py-2.5">
-        <div className="mx-auto flex max-w-[1260px] flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5 border border-[var(--border-strong)] bg-[var(--bg-surface)] p-0.5 text-xs">
+      <div className="border-b border-[var(--atlas-line)] bg-[var(--atlas-paper)] px-[clamp(16px,4vw,64px)] py-2.5">
+        <div className="mx-auto flex max-w-[1540px] flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1 border border-[var(--atlas-line)] bg-white p-0.5 text-xs">
             {(
               [
-                { key: 'sotp', label: '01 · 铜企隐含铜价矩阵 (SOTP)' },
-                { key: 'curve', label: '02 · 铜矿动态 C1 成本曲线发生器' },
-                { key: 'smelter', label: '03 · 冶炼 TC/RC 沙盘与内外盘比价' },
+                { key: 'sotp', label: '铜企公司比较（毛利分摊反推）' },
+                { key: 'curve', label: '铜矿动态 C1 成本曲线' },
+                { key: 'smelter', label: '冶炼 TC/RC 与铜进口成本情景' },
               ] as const
             ).map((t) => (
               <button
@@ -179,8 +282,8 @@ export function CopperValuationPage({
                 onClick={() => setSubTab(t.key)}
                 className={`px-3 py-1.5 font-semibold transition ${
                   subTab === t.key
-                    ? 'bg-[var(--ink-primary)] text-[var(--bg-surface)]'
-                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                    ? 'bg-[var(--atlas-ink)] text-white'
+                    : 'text-[var(--atlas-muted)] hover:text-[var(--atlas-text)]'
                 }`}
               >
                 {t.label}
@@ -188,39 +291,152 @@ export function CopperValuationPage({
             ))}
           </div>
 
-          <div className="font-mono-num text-[11px] text-[var(--ink-muted)]">
-            快照日期 {snapshot.snapshotDate} · 伦铜基准{' '}
+          <div className="font-mono-num text-[11px] text-[var(--atlas-muted)]">
+            {isDemoMode ? '历史样例 2026.12.19 UTC · ' : `快照 ${snapshot?.snapshotDate ?? '未就绪'} · `}
+            COMEX 铜代理 HG=F{' '}
             <strong className="text-[var(--copper-green)]">
               ${spotCopperUsdTon.toLocaleString()}/t ($
               {(spotCopperUsdTon / LB_PER_TONNE).toFixed(2)}/lb)
             </strong>{' '}
-            · 实盘市值覆盖 {snapshot.liveQuoteCount}/{snapshot.totalTrackedListed}
+            · 正式可排名 {valuationPartition.eligibleRows.length} 家
+            {valuationPartition.scenarioRows.length > 0 &&
+              ` · 研究样本层 ${valuationPartition.scenarioRows.length} 家`}
           </div>
         </div>
       </div>
 
-      <div className="mx-auto max-w-[1260px] px-6 py-6">
+      <div className="mx-auto max-w-[1540px] px-[clamp(16px,4vw,64px)] py-6">
+        {snapshot &&
+          subTab === 'sotp' &&
+          valuationPartition.eligibleRows.length === 0 &&
+          valuationPartition.scenarioRows.length > 0 &&
+          !includeScenarioSamples && (
+            <div
+              role="status"
+              className="mb-5 border-l-2 border-[var(--atlas-exception)] bg-[#efe8dc] p-4 text-xs text-[#76402e]"
+            >
+              <div className="font-bold">
+                正式已核可排名铜企：0 家（共 {valuationPartition.scenarioRows.length} 家因缺少单股观测时间 / 快照超期 / 股本报告期未核降入研究样本层）
+              </div>
+              <button
+                type="button"
+                onClick={() => setIncludeScenarioSamples(true)}
+                className="mt-2 border border-[#76402e] bg-[#76402e] px-3 py-1 font-semibold text-white hover:opacity-90"
+              >
+                展开研究样本层（{valuationPartition.scenarioRows.length} 家，非正式排名）
+              </button>
+            </div>
+          )}
+
+        {snapshot && subTab === 'sotp' && includeScenarioSamples && valuationPartition.scenarioRows.length > 0 && (
+          <div className="mb-4 flex items-center justify-between gap-2 border-l-2 border-[var(--atlas-exception)] bg-[#efe8dc] px-3.5 py-2 text-xs text-[#76402e]">
+            <span>
+              当前视图包含 <strong>{valuationPartition.scenarioRows.length} 家研究样本层铜企</strong>（非正式已核排名）。
+            </span>
+            <button
+              type="button"
+              onClick={() => setIncludeScenarioSamples(false)}
+              className="font-semibold underline"
+            >
+              仅看正式已核 ({valuationPartition.eligibleRows.length})
+            </button>
+          </div>
+        )}
+        {!snapshot && subTab === 'sotp' && (
+          <div role="alert" className="mb-6 border-y-2 border-[var(--atlas-ink)] bg-white p-5">
+            <div className="font-mono-num text-xs font-semibold text-[var(--atlas-exception)]">
+              行情快照加载失败 · 已停止展示当期铜企排名
+            </div>
+            <p className="mt-1.5 text-xs text-[var(--atlas-muted)]">
+              {snapshotError ?? '未能读取行情快照，系统不提供虚构行情回退。'}
+            </p>
+            <div className="mt-3 flex gap-2">
+              {onRetrySnapshot && (
+                <button
+                  type="button"
+                  onClick={onRetrySnapshot}
+                  className="border border-[var(--atlas-ink)] bg-[var(--atlas-ink)] px-3 py-1.5 text-xs font-semibold text-white"
+                >
+                  重试加载
+                </button>
+              )}
+              {onEnterDemoMode && (
+                <button
+                  type="button"
+                  onClick={onEnterDemoMode}
+                  className="border border-[#bbc7c3] px-3 py-1.5 text-xs font-semibold"
+                >
+                  查看历史样例
+                </button>
+              )}
+            </div>
+          </div>
+        )}
         {/* ==================== SUB-TAB 1: SOTP IMPLIED COPPER MATRIX ==================== */}
         {subTab === 'sotp' && (
           <div className="space-y-6">
-            <header className="border-b-2 border-[var(--ink-primary)] pb-4">
-              <div className="font-mono-num text-[10.5px] font-semibold tracking-widest text-[var(--copper-green)] uppercase">
-                SOTP COPPER EV STRIPPING & MARKET-IMPLIED COPPER PRICE MATRIX
+            <header className="border-b-2 border-[var(--atlas-ink)] pb-4">
+              <div className="font-mono-num text-[11px] font-semibold tracking-wider text-[var(--copper-green)]">
+                铜企估值比较 · 自产矿铜毛利占比分摊估算（非严格分部 NAV SOTP）
               </div>
               <h1 className="font-serif-editorial mt-1 text-2xl font-bold">
-                全球与中国 28 家主力铜企 SOTP 黄金/铁矿/冶炼剥离与市场隐含铜价矩阵
+                铜企股价隐含了多高的长期铜价？
               </h1>
-              <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                必和必拓/力拓含大比例铁矿石，江西铜业/铜陵有色/云南铜业含数千亿低毛利阴极铜冶炼营收，紫金矿业/洛阳钼业含高权重金钴业务。本引擎按各公司分部毛利中的「自产矿山铜纯度」剥离出纯粹铜矿业务企业价值{' '}
-                <code className="font-mono-num">EV_Cu</code>，结合矿山所在国法域风险分层 WACC（Tier-1 8% / Tier-2 10% / Tier-3 13%）与储采寿命反推当前股价计入的长期隐含铜价。
+              <p className="mt-1 text-xs leading-relaxed text-[var(--atlas-muted)]">
+                按各公司分部毛利中的「自产矿山铜纯度」分摊估算矿铜业务企业价值，结合矿山所在国法域风险分层 WACC（8/10/13%）与储采寿命反推长期隐含铜价。若铜金矿已在铜成本抵扣副产金，合并估值时不得重复计入同一金收入。
               </p>
             </header>
 
+            {/* Round 3 Fix 2: Honest Copper Benchmark Freshness Gate */}
+            {!copperBenchmarkReliable ? (
+              <div
+                role="status"
+                data-testid="copper-benchmark-blocked-banner"
+                className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-[var(--atlas-focus)] bg-[#eef3f8] px-3.5 py-2 text-xs text-[var(--atlas-ink)]"
+              >
+                <span>
+                  比较基准 <strong>HG=F</strong> 缺少当期观测时间，已暂停计算相对基准偏离、基准排序、对比线及导出偏离；各铜企独立隐含铜价仍保留。
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setBenchmarkMode('manual')}
+                  className="font-semibold text-[var(--atlas-focus)] underline"
+                >
+                  按当前参考价 (${spotCopperUsdTon.toLocaleString()}/t) 设为手动情景基准
+                </button>
+              </div>
+            ) : benchmarkMode === 'manual' ? (
+              <div
+                data-testid="copper-benchmark-manual-banner"
+                className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-[var(--atlas-ink)] bg-[#f4f2ec] px-3.5 py-2 text-xs text-[var(--atlas-text)]"
+              >
+                <span>
+                  当前使用<strong>手动情景铜价基准 ${spotCopperUsdTon.toLocaleString()}/t</strong>（非快照实盘基准）。
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBenchmarkMode('snapshot');
+                    if (normalized?.benchmarks.copperFuturesProxyTon.value) {
+                      setSpotCopperUsdTon(normalized.benchmarks.copperFuturesProxyTon.value);
+                    }
+                  }}
+                  className="font-semibold text-[var(--atlas-focus)] underline"
+                >
+                  恢复快照基准校验
+                </button>
+              </div>
+            ) : null}
+
             {/* Controls Bar */}
-            <section className="grid gap-4 border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4 sm:grid-cols-2 lg:grid-cols-5">
+            <section className="grid gap-4 border border-[var(--atlas-line)] bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
               <div>
-                <label className="flex justify-between text-[11px] text-[var(--ink-muted)]">
-                  <span>现货铜价锚 ($/t)</span>
+                <label className="flex justify-between text-[11px] text-[var(--atlas-muted)]">
+                  <span>
+                    {benchmarkMode === 'manual'
+                      ? '手动情景铜价基准 ($/t)'
+                      : '比较基准铜价 (HG=F 代理, $/t)'}
+                  </span>
                   <strong className="font-mono-num text-[var(--copper-green)]">
                     ${spotCopperUsdTon.toLocaleString()}/t
                   </strong>
@@ -231,7 +447,10 @@ export function CopperValuationPage({
                   max={16500}
                   step={100}
                   value={spotCopperUsdTon}
-                  onChange={(e) => setSpotCopperUsdTon(Number(e.target.value))}
+                  onChange={(e) => {
+                    setBenchmarkMode('manual');
+                    setSpotCopperUsdTon(Number(e.target.value));
+                  }}
                   className="mt-2 w-full accent-[#2F6655]"
                 />
               </div>
@@ -317,14 +536,14 @@ export function CopperValuationPage({
             </section>
 
             {/* 4-Quadrant Scatter SVG: C1 Cash Cost vs Implied Copper Price */}
-            <section className="border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5">
+            <section className="border border-[var(--atlas-line)] bg-white p-5">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div>
-                  <div className="font-mono-num text-[10px] font-semibold tracking-wider text-[var(--copper-green)] uppercase">
-                    QUADRANT SCATTER · 成本竞争力 vs 股价隐含铜价安全边际（左下象限 = 低成本 + 高折价安全垫）
+                  <div className="font-mono-num text-[10.5px] font-semibold tracking-wider text-[var(--copper-green)]">
+                    成本竞争力 vs 隐含铜价相对基准偏离（悬停可查看全部公司标签）
                   </div>
                   <h2 className="font-serif-editorial mt-0.5 text-base font-bold">
-                    横轴：企业合并净 C1 成本 ($/lb) · 纵轴：市场隐含长期铜价 ($/t) · 圆面积 = 年产矿铜规模
+                    横轴：企业合并净 C1 成本 ($/lb) · 纵轴：市场隐含长期铜价 ($/t) · 圆点大小按年产铜规模分档示意
                   </h2>
                 </div>
                 <div className="flex items-center gap-4 text-[11px]">
@@ -342,6 +561,7 @@ export function CopperValuationPage({
               <CopperQuadrantScatter
                 rows={listedRows}
                 spotCopperUsdTon={spotCopperUsdTon}
+                benchmarkReliable={copperBenchmarkReliable}
                 hoveredGroup={hoveredGroup}
                 onHover={setHoveredGroup}
                 onSelect={onOpenCompanyProfile}
@@ -352,33 +572,47 @@ export function CopperValuationPage({
             <section className="border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-serif-editorial text-base font-bold">
-                  全球上市铜企 SOTP 估值对比主表（点击企业名查阅基本面档案）
+                  全球上市铜企估值对比主表（点击企业名查阅基本面档案）
                 </h2>
                 <div className="flex flex-wrap items-center gap-1 text-[11px]">
                   <span className="text-[var(--ink-muted)]">排序：</span>
                   {(
                     [
-                      { key: 'discountDesc', label: '安全垫最高' },
+                      { key: 'discountDesc', label: '相对基准偏离' },
                       { key: 'impliedAsc', label: '隐含铜价最低' },
                       { key: 'evResAsc', label: 'EV_Cu/储量最低' },
                       { key: 'evOutAsc', label: 'EV_Cu/年产最低' },
                       { key: 'minedDesc', label: '自产铜规模' },
                       { key: 'c1Asc', label: 'C1成本最低' },
                     ] as const
-                  ).map((btn) => (
-                    <button
-                      key={btn.key}
-                      type="button"
-                      onClick={() => setSortKey(btn.key)}
-                      className={`border px-2 py-0.5 transition ${
-                        sortKey === btn.key
-                          ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
-                          : 'border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--ink-primary)]'
-                      }`}
-                    >
-                      {btn.label}
-                    </button>
-                  ))}
+                  ).map((btn) => {
+                    const disabled = btn.key === 'discountDesc' && !copperBenchmarkReliable;
+                    return (
+                      <button
+                        key={btn.key}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => !disabled && setSortKey(btn.key)}
+                        title={disabled ? '基准铜价未核，暂不支持按偏离排序' : undefined}
+                        className={`border px-2 py-0.5 transition ${
+                          disabled
+                            ? 'cursor-not-allowed border-[var(--border-subtle)] text-[var(--ink-muted)] opacity-45'
+                            : sortKey === btn.key
+                              ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-surface)]'
+                              : 'border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--ink-primary)]'
+                        }`}
+                      >
+                        {btn.label}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={handleExportCopperCsv}
+                    className="ml-2 border border-[var(--atlas-ink)] bg-[var(--atlas-ink)] px-2.5 py-0.5 font-semibold text-white hover:bg-[var(--atlas-focus)]"
+                  >
+                    导出 CSV
+                  </button>
                 </div>
               </div>
 
@@ -395,7 +629,7 @@ export function CopperValuationPage({
                       <th className="px-2 py-2 text-right">WACC</th>
                       <th className="px-2 py-2 text-right">EV_Cu/储量($/t)</th>
                       <th className="px-2 py-2 text-right">隐含铜价($/t)</th>
-                      <th className="py-2 pl-2 text-right">较现货安全垫</th>
+                      <th className="py-2 pl-2 text-right">相对基准偏离</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-hairline)]">
@@ -431,15 +665,22 @@ export function CopperValuationPage({
                             </span>
                           </td>
                           <td className="px-2 py-2 text-right font-mono-num">
-                            {row.isListed
+                            {row.canCalculate && row.marketCapUsdM !== null
                               ? `$${Math.round(row.marketCapUsdM).toLocaleString()}`
-                              : '国有未上市'}
+                              : row.listingStatus === 'private'
+                                ? '国有非上市'
+                                : row.quality.reasons.map(translateQualityReason)[0] ?? '已隔离'}
+                            {row.quality.eligibility === 'scenarioOnly' && (
+                              <span className="ml-1 border border-[var(--atlas-exception)] px-1 text-[9.5px] text-[var(--atlas-exception)]">
+                                样本
+                              </span>
+                            )}
                           </td>
                           <td className="px-2 py-2 text-right font-mono-num">
                             {row.copperPurityPct}%
                           </td>
                           <td className="px-2 py-2 text-right font-mono-num font-semibold">
-                            {row.isListed
+                            {row.canCalculate && row.evCopperUsdM !== null
                               ? `$${Math.round(row.evCopperUsdM).toLocaleString()}`
                               : '—'}
                           </td>
@@ -453,12 +694,12 @@ export function CopperValuationPage({
                             {row.appliedWaccPct.toFixed(1)}%
                           </td>
                           <td className="px-2 py-2 text-right font-mono-num">
-                            {row.isListed
+                            {row.canCalculate && row.evPerReserveTon !== null
                               ? `$${row.evPerReserveTon.toLocaleString()}`
                               : '—'}
                           </td>
                           <td className="px-2 py-2 text-right font-mono-num font-bold">
-                            {row.isListed ? (
+                            {row.canCalculate && row.impliedCopperUsdTon !== null ? (
                               <span>
                                 ${row.impliedCopperUsdTon.toLocaleString()}
                                 <span className="ml-1 text-[10px] font-normal text-[var(--ink-muted)]">
@@ -470,30 +711,18 @@ export function CopperValuationPage({
                             )}
                           </td>
                           <td className="py-2 pl-2 text-right font-mono-num font-bold">
-                            {row.isListed ? (
+                            {row.canCalculate && row.deviationPct !== null ? (
                               <span
                                 style={{
                                   color:
-                                    row.discountToSpotPct >= 15
-                                      ? '#2F6655'
-                                      : row.discountToSpotPct >= 0
-                                        ? '#9A742B'
-                                        : '#8F3A2F',
+                                    row.deviationPct > 0 ? '#9f4327' : '#17499a',
                                 }}
                               >
-                                {row.discountToSpotPct >= 0 ? '+' : ''}
-                                {row.discountToSpotPct.toFixed(1)}%
+                                {row.deviationPct > 0 ? '+' : ''}
+                                {row.deviationPct.toFixed(1)}%
                               </span>
                             ) : (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onFilterCompanyOnMap(row.profile.companyGroup)
-                                }
-                                className="text-[10.5px] font-normal text-[var(--ink-muted)] underline"
-                              >
-                                查看矿山
-                              </button>
+                              <span className="text-[var(--ink-muted)]">—</span>
                             )}
                           </td>
                         </tr>
@@ -502,6 +731,44 @@ export function CopperValuationPage({
                   </tbody>
                 </table>
               </div>
+
+              {valuationPartition.excludedRows.length > 0 && (
+                <details className="mt-4 border-t border-[var(--border-hairline)] pt-3 text-xs">
+                  <summary className="cursor-pointer font-semibold text-[var(--ink-secondary)]">
+                    已隔离 / 非上市铜企档案（{valuationPartition.excludedRows.length} 家，不进入估值排名）
+                  </summary>
+                  <div className="mt-2 divide-y divide-[var(--border-hairline)] border border-[var(--border-hairline)] bg-[var(--bg-paper)]">
+                    {valuationPartition.excludedRows.map((row) => (
+                      <div
+                        key={row.profile.companyGroup}
+                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+                      >
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => onOpenCompanyProfile(row.profile.companyGroup)}
+                            className="font-semibold text-[var(--ink-primary)] underline"
+                          >
+                            {row.profile.companyGroup}
+                          </button>
+                          <span className="ml-2 font-mono-num text-[10.5px] text-[var(--ink-muted)]">
+                            {row.listingStatus === 'private'
+                              ? '国有非上市'
+                              : row.quality.reasons.map(translateQualityReason).join('、') || '已隔离'}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onFilterCompanyOnMap(row.profile.companyGroup)}
+                          className="text-[11px] text-[var(--ink-muted)] underline"
+                        >
+                          查看矿山
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
             </section>
           </div>
         )}
@@ -926,16 +1193,16 @@ export function CopperValuationPage({
                 {/* SHFE vs LME Import Arbitrage */}
                 <section className="border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5">
                   <div className="font-mono-num text-[10px] font-semibold tracking-wider text-[var(--mineral-gold)] uppercase">
-                    SHFE vs. LME IMPORT PARITY · 洋山铜溢价与 13% 增值税进口窗口测算
+                    COPPER IMPORT SCENARIO · 铜进口成本情景（外盘代理 HG=F 与境内价分腿）
                   </div>
                   <h2 className="font-serif-editorial mt-0.5 text-base font-bold">
-                    精炼铜跨市场进口比价与盈亏平衡台
+                    铜进口成本情景{hasUserShfeCopper ? '（用户情景）' : '（缺境内独立报价）'}
                   </h2>
 
                   <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
                     <div>
                       <label className="text-[10.5px] text-[var(--ink-muted)]">
-                        LME 3M 伦铜价格 ($/t)
+                        外盘代理 HG=F 折吨 ($/t，非 LME 官方现货)
                       </label>
                       <input
                         type="number"
@@ -946,7 +1213,7 @@ export function CopperValuationPage({
                     </div>
                     <div>
                       <label className="text-[10.5px] text-[var(--ink-muted)]">
-                        洋山铜保税区现货溢价 ($/t)
+                        溢价示例参数 ($/t，默认 $58 可编辑)
                       </label>
                       <input
                         type="number"
@@ -959,18 +1226,19 @@ export function CopperValuationPage({
                     </div>
                     <div>
                       <label className="text-[10.5px] text-[var(--ink-muted)]">
-                        SHFE 沪铜主力含税价 (元/吨)
+                        境内沪铜独立报价 (元/吨，选填)
                       </label>
                       <input
-                        type="number"
-                        value={shfeCopperRmb}
-                        onChange={(e) => setShfeCopperRmb(Number(e.target.value))}
+                        type="text"
+                        placeholder="未接入独立沪铜，可手填试算"
+                        value={shfeCopperInputStr}
+                        onChange={(e) => setShfeCopperInputStr(e.target.value)}
                         className="mt-1 w-full border border-[var(--border-strong)] bg-[var(--bg-paper)] px-2.5 py-1 font-mono-num"
                       />
                     </div>
                     <div>
                       <label className="text-[10.5px] text-[var(--ink-muted)]">
-                        即期汇率 USDCNY
+                        汇率 USDCNY (元/美元)
                       </label>
                       <input
                         type="number"
@@ -985,30 +1253,20 @@ export function CopperValuationPage({
                   <div className="mt-3 flex items-center justify-between border border-[var(--border-strong)] bg-[var(--bg-paper)] px-3.5 py-2.5 text-xs">
                     <div>
                       <div className="text-[10.5px] text-[var(--ink-muted)]">
-                        含 13% 增值税 + ¥180 港杂完税进口成本：
+                        含 13% 增值税 + ¥150 港杂（示例参数）到岸成本：
                         <strong className="ml-1 font-mono-num text-[var(--ink-primary)]">
                           ¥{importLandedCostRmb.toLocaleString()}/t
                         </strong>
                       </div>
-                      <div className="font-mono-num text-[10.5px] text-[var(--ink-muted)]">
-                        沪伦比值 (SHFE/LME)：
-                        <strong>
-                          {lmeCopperUsd > 0
-                            ? (shfeCopperRmb / lmeCopperUsd).toFixed(2)
-                            : '—'}
-                        </strong>{' '}
-                        (均衡比值 {(customFxCny * 1.135).toFixed(2)})
-                      </div>
                     </div>
-                    <div
-                      className="text-right font-mono-num text-lg font-bold"
-                      style={{
-                        color: importArbRmb >= 0 ? '#2F6655' : '#8F3A2F',
-                      }}
-                    >
-                      {importArbRmb >= 0
-                        ? `窗口打开 +¥${importArbRmb}/t`
-                        : `进口倒挂 -¥${Math.abs(importArbRmb)}/t`}
+                    <div className="font-mono-num font-bold">
+                      {importArbRmb !== null ? (
+                        <span style={{ color: importArbRmb >= 0 ? '#17499a' : '#9f4327' }}>
+                          用户情景：{importArbRmb >= 0 ? '+' : ''}¥{Math.round(importArbRmb).toLocaleString()}/t
+                        </span>
+                      ) : (
+                        <span className="text-[var(--ink-muted)]">盈亏为空（待手填沪铜价）</span>
+                      )}
                     </div>
                   </div>
                 </section>
@@ -1150,12 +1408,14 @@ export function CopperValuationPage({
 function CopperQuadrantScatter({
   rows,
   spotCopperUsdTon,
+  benchmarkReliable = true,
   hoveredGroup,
   onHover,
   onSelect,
 }: {
   rows: CopperCompanyValuationRow[];
   spotCopperUsdTon: number;
+  benchmarkReliable?: boolean;
   hoveredGroup: string | null;
   onHover: (g: string | null) => void;
   onSelect: (g: string) => void;
@@ -1171,9 +1431,10 @@ function CopperQuadrantScatter({
 
   const minX = 0.9;
   const maxX = 2.4;
+  const validRows = rows.filter((r) => r.impliedCopperUsdTon !== null);
   const maxImplied = Math.max(
     spotCopperUsdTon * 1.25,
-    ...rows.map((r) => Math.min(26000, r.impliedCopperUsdTon))
+    ...validRows.map((r) => Math.min(26000, r.impliedCopperUsdTon!))
   );
   const minY = 3500;
   const maxY = Math.ceil(maxImplied / 1000) * 1000;
@@ -1192,23 +1453,27 @@ function CopperQuadrantScatter({
   return (
     <div className="mt-3 overflow-x-auto">
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full min-w-[680px]">
-        <rect
-          x={padL}
-          y={spotY}
-          width={Math.max(0, midX - padL)}
-          height={Math.max(0, padT + plotH - spotY)}
-          fill="#2F6655"
-          fillOpacity="0.07"
-        />
-        <text
-          x={padL + 8}
-          y={padT + plotH - 8}
-          fontSize="10"
-          fill="#2F6655"
-          fontWeight="700"
-        >
-          核心配置象限：低 C1 成本 + 隐含铜价低于现货
-        </text>
+        {benchmarkReliable && (
+          <>
+            <rect
+              x={padL}
+              y={spotY}
+              width={Math.max(0, midX - padL)}
+              height={Math.max(0, padT + plotH - spotY)}
+              fill="#2F6655"
+              fillOpacity="0.07"
+            />
+            <text
+              x={padL + 8}
+              y={padT + plotH - 8}
+              fontSize="10"
+              fill="#2F6655"
+              fontWeight="700"
+            >
+              参考象限：低 C1 成本 + 隐含铜价低于比较基准
+            </text>
+          </>
+        )}
 
         {/* Gridlines */}
         {[1.0, 1.3, 1.6, 1.9, 2.2].map((xv) => (
@@ -1257,26 +1522,30 @@ function CopperQuadrantScatter({
             </g>
           ))}
 
-        {/* Spot Reference Line */}
-        <line
-          x1={padL}
-          y1={spotY}
-          x2={padL + plotW}
-          y2={spotY}
-          stroke="#8F3A2F"
-          strokeWidth="1.3"
-          strokeDasharray="4 3"
-        />
-        <text
-          x={padL + plotW - 6}
-          y={spotY - 5}
-          textAnchor="end"
-          fontSize="10"
-          fontWeight="700"
-          fill="#8F3A2F"
-        >
-          现货铜价锚 ${spotCopperUsdTon.toLocaleString()}/t
-        </text>
+        {/* Spot Reference Line (hidden when benchmark is unverified!) */}
+        {benchmarkReliable && (
+          <>
+            <line
+              x1={padL}
+              y1={spotY}
+              x2={padL + plotW}
+              y2={spotY}
+              stroke="#8F3A2F"
+              strokeWidth="1.3"
+              strokeDasharray="4 3"
+            />
+            <text
+              x={padL + plotW - 6}
+              y={spotY - 5}
+              textAnchor="end"
+              fontSize="10"
+              fontWeight="700"
+              fill="#8F3A2F"
+            >
+              比较基准铜价 (HG=F 代理) ${spotCopperUsdTon.toLocaleString()}/t
+            </text>
+          </>
+        )}
 
         <line
           x1={midX}
@@ -1299,9 +1568,9 @@ function CopperQuadrantScatter({
         />
 
         {/* Company Points */}
-        {rows.map((r) => {
+        {validRows.map((r) => {
           const cx = xOf(r.corpC1UsdLb);
-          const cy = yOf(r.impliedCopperUsdTon);
+          const cy = yOf(r.impliedCopperUsdTon!);
           const rad = Math.max(
             4.5,
             Math.min(14, 3.8 + Math.sqrt(r.corpMinedKt) * 0.23)

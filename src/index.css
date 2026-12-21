@@ -2,47 +2,58 @@
 @import "maplibre-gl/dist/maplibre-gl.css";
 
 /* ==========================================================================
-   AU·ATLAS Design Tokens
-   Editorial Financial Cartography: Warm Ivory · Graphite · Mineral Gold · Copper Green
+   AU·ATLAS Institutional Mining Research Desk Tokens (M4.2)
+   Deep Mineral Slate Masthead · Warm Ivory Paper · Blue / Rust Semantic Axis
    ========================================================================== */
 :root {
-  /* Surfaces */
-  --bg-canvas: #ECE6DA;
-  --bg-paper: #F7F3EB;
-  --bg-surface: #FBF9F4;
-  --bg-subtle: #EFEAE0;
-  --bg-active: #E8E1D3;
+  /* M4.2 Canonical Tokens */
+  --atlas-ink: #112e34;
+  --atlas-paper: #f7f6f1;
+  --atlas-text: #172c32;
+  --atlas-muted: #526462;
+  --atlas-line: #ced4d0;
+  --atlas-focus: #17499a;
+  --atlas-exception: #9f4327;
+  --atlas-selection: #e6ecf6;
+  --atlas-gap: 4px;
+  --atlas-serif: "Songti SC", "Noto Serif SC", "Source Han Serif SC", Georgia, "Times New Roman", serif;
+  --atlas-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
+  --atlas-mono: "SFMono-Regular", Menlo, Consolas, ui-monospace, monospace;
 
-  /* Ink & Typography */
-  --ink-primary: #1A1A18;
-  --ink-secondary: #4D4B45;
-  --ink-muted: #7C786E;
-  --ink-faint: #9E998E;
+  /* Legacy Aliases (preserved while secondary modules finish migration) */
+  --bg-canvas: #ece9e1;
+  --bg-paper: var(--atlas-paper);
+  --bg-surface: #fcfbf8;
+  --bg-subtle: #edefe9;
+  --bg-active: var(--atlas-selection);
 
-  /* Hairlines & Structural Rules */
-  --border-hairline: #DED7C9;
-  --border-strong: #B9B0A0;
-  --border-ink: #1A1A18;
+  --ink-primary: var(--atlas-text);
+  --ink-secondary: #374c4c;
+  --ink-muted: var(--atlas-muted);
+  --ink-faint: #788886;
 
-  /* Mineral Semantic Palette (low saturation, institutional print) */
-  --mineral-gold: #9A742B;
-  --mineral-gold-soft: #EFE4CE;
-  --copper-green: #2F6655;
-  --copper-green-soft: #E2ECE8;
-  --iron-rust: #8F3A2F;
-  --iron-rust-soft: #F2E4E1;
+  --border-hairline: #d9dedb;
+  --border-strong: #b6c0bd;
+  --border-ink: var(--atlas-ink);
 
-  /* Typography Families */
-  --font-serif: "Newsreader", "Noto Serif SC", Georgia, "Times New Roman", serif;
-  --font-sans: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Mineral Semantic Palette */
+  --mineral-gold: #8c6523;
+  --mineral-gold-soft: #efe8dc;
+  --copper-green: #225c4e;
+  --copper-green-soft: #e2ece8;
+  --iron-rust: var(--atlas-exception);
+  --iron-rust-soft: #f5e6e0;
+
+  /* Typography Aliases */
+  --font-serif: var(--atlas-serif);
+  --font-sans: var(--atlas-sans);
+  --font-mono: var(--atlas-mono);
 
   /* Layout Dimensions */
-  --topbar-height: 48px;
+  --topbar-height: 54px;
   --sidebar-width: 288px;
   --dossier-width: 360px;
 
-  /* Radii (strictly sharp cartographic geometry) */
   --radius-none: 0px;
   --radius-xs: 2px;
 }
@@ -50,31 +61,41 @@
 @layer base {
   html,
   body {
-    background-color: var(--bg-paper);
-    color: var(--ink-primary);
-    font-family: var(--font-sans);
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    background-color: var(--atlas-paper);
+    color: var(--atlas-text);
+    font-family: var(--atlas-sans);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
   }
 
   ::selection {
-    background-color: var(--mineral-gold-soft);
-    color: var(--ink-primary);
+    background-color: var(--atlas-selection);
+    color: var(--atlas-ink);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  tr:focus-visible {
+    outline: 2px solid var(--atlas-focus);
+    outline-offset: 1px;
   }
 }
 
 .font-serif-editorial {
-  font-family: var(--font-serif);
+  font-family: var(--atlas-serif);
 }
 
 .font-mono-num {
-  font-family: var(--font-mono);
+  font-family: var(--atlas-mono);
   font-variant-numeric: tabular-nums;
 }
 
 /* Precision hairline scrollbar */
 ::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
+  width: 5px;
+  height: 5px;
 }
 
 ::-webkit-scrollbar-track {
@@ -86,14 +107,14 @@
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--ink-primary);
+  background: var(--atlas-ink);
 }
 
 /* Range input tuned for institutional terminal */
 input[type="range"].atlas-range {
   -webkit-appearance: none;
   appearance: none;
-  height: 2px;
+  height: 3px;
   background: var(--border-strong);
   outline: none;
 }
@@ -101,18 +122,18 @@ input[type="range"].atlas-range {
 input[type="range"].atlas-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 10px;
-  height: 14px;
-  background: var(--ink-primary);
-  border: 1px solid var(--bg-surface);
+  width: 12px;
+  height: 16px;
+  background: var(--atlas-focus);
+  border: 1px solid #ffffff;
   cursor: pointer;
 }
 
 input[type="range"].atlas-range::-moz-range-thumb {
-  width: 10px;
-  height: 14px;
-  background: var(--ink-primary);
-  border: 1px solid var(--bg-surface);
+  width: 12px;
+  height: 16px;
+  background: var(--atlas-focus);
+  border: 1px solid #ffffff;
   border-radius: 0;
   cursor: pointer;
 }
@@ -120,16 +141,16 @@ input[type="range"].atlas-range::-moz-range-thumb {
 /* MapLibre Cartographic Overrides */
 .maplibregl-popup-content {
   background: var(--bg-surface) !important;
-  border: 1px solid var(--ink-primary) !important;
+  border: 1px solid var(--atlas-ink) !important;
   border-radius: 0 !important;
   padding: 8px 10px !important;
-  color: var(--ink-primary) !important;
-  box-shadow: 0 4px 14px rgba(26, 26, 24, 0.12) !important;
+  color: var(--atlas-text) !important;
+  box-shadow: none !important;
 }
 
 .maplibregl-popup-tip {
-  border-top-color: var(--ink-primary) !important;
-  border-bottom-color: var(--ink-primary) !important;
+  border-top-color: var(--atlas-ink) !important;
+  border-bottom-color: var(--atlas-ink) !important;
 }
 
 .maplibregl-ctrl-group {
@@ -140,8 +161,8 @@ input[type="range"].atlas-range::-moz-range-thumb {
 }
 
 .maplibregl-ctrl-group button {
-  width: 26px !important;
-  height: 26px !important;
+  width: 28px !important;
+  height: 28px !important;
 }
 
 .maplibregl-ctrl-group button + button {
@@ -149,24 +170,44 @@ input[type="range"].atlas-range::-moz-range-thumb {
 }
 
 .maplibregl-ctrl-scale {
-  background: rgba(251, 249, 244, 0.9) !important;
-  border: 1px solid var(--ink-primary) !important;
+  background: rgba(252, 251, 248, 0.92) !important;
+  border: 1px solid var(--atlas-ink) !important;
   border-top: none !important;
-  color: var(--ink-primary) !important;
-  font-family: var(--font-mono) !important;
-  font-size: 9px !important;
+  color: var(--atlas-text) !important;
+  font-family: var(--atlas-mono) !important;
+  font-size: 10px !important;
   line-height: 1.2 !important;
   padding: 1px 5px !important;
   margin-bottom: 6px !important;
 }
 
 .maplibregl-ctrl-attrib {
-  background: rgba(247, 243, 235, 0.85) !important;
-  color: var(--ink-muted) !important;
-  font-family: var(--font-mono) !important;
-  font-size: 9px !important;
+  background: rgba(247, 246, 241, 0.9) !important;
+  color: var(--atlas-muted) !important;
+  font-family: var(--atlas-mono) !important;
+  font-size: 10px !important;
 }
 
 .maplibregl-ctrl-attrib a {
-  color: var(--ink-secondary) !important;
+  color: var(--atlas-text) !important;
+}
+
+/* Printable Research Report Layout (M5.B.3) */
+@media print {
+  header,
+  .no-print,
+  button.no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 11px !important;
+  }
+  .print-break-avoid {
+    break-inside: avoid;
+  }
+  table {
+    font-size: 10px !important;
+  }
 }

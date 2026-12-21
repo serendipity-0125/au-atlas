@@ -6,7 +6,13 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "manifest": "node scripts/generate_manifest.mjs",
+    "test:mines": "node scripts/verify_gold_mines.mjs",
+    "test:market": "node scripts/verify_market_quality.mjs",
+    "test:valuation": "node scripts/verify_valuation.mjs",
+    "test:py": "python3 -m unittest discover -s tests -p 'test_*.py'",
+    "test:e2e": "node scripts/e2e_verify.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",

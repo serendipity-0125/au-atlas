@@ -283,14 +283,24 @@ def main() -> None:
         if not gold_px:
             continue
 
-        dxy_v = dxy_map.get(ym, last_dxy)
-        tnx_v = tnx_map.get(ym, last_tnx)
-        bei_v = bei_map.get(ym) if ym in bei_map else interpolate_breakeven(ym)
-        tips_v = tips_map.get(ym) if ym in tips_map else round(tnx_v - bei_v, 3)
+        dxy_observed = ym in dxy_map
+        tnx_observed = ym in tnx_map
+        bei_observed = ym in bei_map
+        tips_observed = ym in tips_map
+
+        dxy_v = dxy_map[ym] if dxy_observed else last_dxy
+        tnx_v = tnx_map[ym] if tnx_observed else last_tnx
+        bei_v = bei_map[ym] if bei_observed else interpolate_breakeven(ym)
+        tips_v = tips_map[ym] if tips_observed else round(tnx_v - bei_v, 3)
         gld_v = gld_map.get(ym, last_gld)
         cn_v = cn_etf_map.get(ym, last_cn_etf)
 
         last_dxy, last_tnx, last_gld, last_cn_etf = dxy_v, tnx_v, gld_v, cn_v
+
+        # Month-end availability date (P1-4)
+        year_i, mon_i = int(ym[:4]), int(ym[5:7])
+        next_mon = dt.date(year_i + (1 if mon_i == 12 else 0), 1 if mon_i == 12 else mon_i + 1, 1)
+        avail_date = (next_mon - dt.timedelta(days=1)).isoformat()
 
         monthly_series.append(
             {
@@ -301,11 +311,32 @@ def main() -> None:
                 "breakeven10yPct": round(float(bei_v), 3),
                 "gldPrice": round(float(gld_v), 2),
                 "cnEtf518880": round(float(cn_v), 3),
+                "goldOrigin": "observed_proxy",
+                "tipsOrigin": "observed_fred" if tips_observed else "fisher_proxy_tnx_minus_bei",
+                "beiOrigin": "observed_fred" if bei_observed else "interpolated_future_anchor_expost",
+                "usdOrigin": "observed" if dxy_observed else "carried_forward",
+                "usesFutureAnchor": not bei_observed and not tips_observed,
+                "availableAt": avail_date,
+                "availableAtBasis": "rule_month_end_estimated",
+                "strictBacktestEligible": False,
             }
         )
 
     if not cot_rows and prev.get("cftcWeeklyCot"):
         cot_rows = prev["cftcWeeklyCot"]
+
+    # Annotate CFTC Tuesday reportDate vs Friday estimated releaseDate (+3 days rule, NOT exchange verified timestamp)
+    for row in cot_rows:
+        rep = row.get("date")
+        if rep and not row.get("releaseDate"):
+            try:
+                d_rep = dt.date.fromisoformat(rep[:10])
+                row["reportDate"] = d_rep.isoformat()
+                row["releaseDate"] = (d_rep + dt.timedelta(days=3)).isoformat()
+                row["releaseDateBasis"] = "rule_report_date_plus_3d_estimated"
+                row["strictBacktestEligible"] = False
+            except Exception:
+                pass
 
     cot_percentile = 50.0
     if len(cot_rows) >= 10:
@@ -314,23 +345,67 @@ def main() -> None:
         below = sum(1 for v in nets if v <= latest_net)
         cot_percentile = round((below / len(nets)) * 100, 1)
 
+    now_utc = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    prev_royalty = {
+        item["ticker"]: item
+        for item in prev.get("royaltyPeers", [])
+        if isinstance(item, dict) and "ticker" in item
+    }
     royalty_peers: list[dict[str, Any]] = []
     for spec in ROYALTY_BIG3_SPECS:
         tkr = spec["ticker"]
         spot = royalty_spots.get(tkr)
-        price = spot["price"] if spot else 130.0
-        mcap_m = round(price * spec["sharesM"], 1)
-        ev_m = round(mcap_m + spec["netDebtUsdM"], 1)
-        royalty_peers.append(
-            {
-                **spec,
-                "sharePriceUsd": price,
-                "marketCapUsdM": mcap_m,
-                "evUsdM": ev_m,
-            }
-        )
+        if spot and isinstance(spot.get("price"), (int, float)) and spot["price"] > 0:
+            price = round(float(spot["price"]), 2)
+            mcap_m = round(price * spec["sharesM"], 1)
+            ev_m = round(mcap_m + spec["netDebtUsdM"], 1)
+            royalty_peers.append(
+                {
+                    **spec,
+                    "sharePriceUsd": price,
+                    "marketCapUsdM": mcap_m,
+                    "evUsdM": ev_m,
+                    "quoteStatus": "observed",
+                    "observedAtUtc": spot.get("observedAtUtc"),
+                    "fetchedAtUtc": now_utc,
+                }
+            )
+        else:
+            prev_item = prev_royalty.get(tkr)
+            prev_px = prev_item.get("sharePriceUsd") if prev_item else None
+            if (
+                prev_item
+                and isinstance(prev_px, (int, float))
+                and prev_px > 0
+                and prev_item.get("quoteStatus") in ("observed", "cached")
+            ):
+                mcap_m = round(float(prev_px) * spec["sharesM"], 1)
+                ev_m = round(mcap_m + spec["netDebtUsdM"], 1)
+                royalty_peers.append(
+                    {
+                        **spec,
+                        "sharePriceUsd": float(prev_px),
+                        "marketCapUsdM": mcap_m,
+                        "evUsdM": ev_m,
+                        "quoteStatus": "cached",
+                        "observedAtUtc": prev_item.get("observedAtUtc"),
+                        "fetchedAtUtc": now_utc,
+                    }
+                )
+            else:
+                # P0-4: NEVER fabricate a $130.0 fallback price!
+                royalty_peers.append(
+                    {
+                        **spec,
+                        "sharePriceUsd": None,
+                        "marketCapUsdM": None,
+                        "evUsdM": None,
+                        "quoteStatus": "missing",
+                        "observedAtUtc": None,
+                        "fetchedAtUtc": now_utc,
+                    }
+                )
 
-    now_utc = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     payload = {
         "updatedAtUtc": now_utc,
         "monthlyCount": len(monthly_series),
@@ -338,7 +413,7 @@ def main() -> None:
         "latestCotPercentile": cot_percentile,
         "sources": {
             "macro": "US 10Y Treasury (^TNX) / FRED DFII10 & T10YIE + ICE US Dollar Index (DXY)",
-            "prices": "COMEX Gold Futures (GC=F), SPDR GLD, Huaan Gold ETF (518880.SS)",
+            "prices": "COMEX Gold Futures Proxy (GC=F), SPDR GLD, Huaan Gold ETF (518880.SS)",
             "cftc": "U.S. CFTC Disaggregated Futures Only Public Reporting API (Contract 088691)",
             "centralBanks": "World Gold Council (WGC Gold Demand Trends) & SAFE (PBOC Official Reserve Assets)",
         },
@@ -349,10 +424,12 @@ def main() -> None:
     }
 
     os.makedirs(OUTPUT_PATH.parent, exist_ok=True)
-    OUTPUT_PATH.write_text(
+    tmp_path = OUTPUT_PATH.with_suffix(".json.tmp")
+    tmp_path.write_text(
         json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
+    os.replace(tmp_path, OUTPUT_PATH)
     print(
         f"[MACRO·ALPHA] Saved {OUTPUT_PATH} | Monthly obs: {len(monthly_series)} | "
         f"Sample 2012-02 TIPS={monthly_series[0]['tips10yPct']}% DXY={monthly_series[0]['broadUsd']} -> "

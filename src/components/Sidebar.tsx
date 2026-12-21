@@ -113,7 +113,7 @@ export function Sidebar({
   }
 
   return (
-    <aside className="fixed top-12 bottom-0 left-0 z-20 flex w-[288px] max-w-[85vw] flex-col border-r border-[var(--border-strong)] bg-[var(--bg-surface)]">
+    <aside className="absolute top-0 bottom-0 left-0 z-20 flex w-[288px] max-w-[85vw] flex-col border-r border-[var(--border-strong)] bg-[var(--bg-surface)]">
       {/* Compact Terminal Filter Header */}
       <div className="space-y-2 border-b border-[var(--border-strong)] bg-[var(--bg-paper)] px-3 py-2.5">
         {/* Segment Tabs + Collapse */}
