@@ -1,5 +1,5 @@
 {
-  "updatedAtUtc": "2026-12-22T03:27:22Z",
+  "updatedAtUtc": "2026-12-23T02:43:35Z",
   "monthlyCount": 152,
   "cftcWeeksCount": 156,
   "latestCotPercentile": 26.9,
@@ -20,9 +20,9 @@
       "ebitdaMarginPct": 83,
       "employees": 42,
       "flagshipStreams": "Cobre Panamá / Antamina / Candelaria / Detour Lake / Stillwater",
-      "sharePriceUsd": 251.72,
-      "marketCapUsdM": 48456.1,
-      "evUsdM": 47006.1
+      "sharePriceUsd": 251.7,
+      "marketCapUsdM": 48452.2,
+      "evUsdM": 47002.2
     },
     {
       "name": "Wheaton Precious Metals",
@@ -34,9 +34,9 @@
       "ebitdaMarginPct": 81,
       "employees": 44,
       "flagshipStreams": "Salobo / Peñasquito / Antamina / Constancia / Blackwater",
-      "sharePriceUsd": 134.14,
-      "marketCapUsdM": 60832.5,
-      "evUsdM": 60012.5
+      "sharePriceUsd": 133.6,
+      "marketCapUsdM": 60587.6,
+      "evUsdM": 59767.6
     },
     {
       "name": "Royal Gold",
@@ -48,9 +48,9 @@
       "ebitdaMarginPct": 79,
       "employees": 31,
       "flagshipStreams": "Mount Milligan / Pueblo Viejo / Cortez / Andacollo / Khoemacau",
-      "sharePriceUsd": 256.34,
-      "marketCapUsdM": 16867.2,
-      "evUsdM": 16747.2
+      "sharePriceUsd": 255.51,
+      "marketCapUsdM": 16812.6,
+      "evUsdM": 16692.6
     }
   ],
   "centralBankEtfQuarterly": [
@@ -3005,12 +3005,12 @@
     },
     {
       "ym": "2026-12",
-      "goldUsdOz": 3639.4,
-      "tips10yPct": 2.63,
-      "broadUsd": 106.27,
+      "goldUsdOz": 3623.9,
+      "tips10yPct": 2.631,
+      "broadUsd": 106.16,
       "breakeven10yPct": 2.38,
-      "gldPrice": 331.29,
-      "cnEtf518880": 7.422
+      "gldPrice": 329.68,
+      "cnEtf518880": 7.399
     }
   ]
 }
