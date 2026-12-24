@@ -1,8 +1,8 @@
 {
-  "updatedAtUtc": "2026-12-23T02:43:35Z",
+  "updatedAtUtc": "2026-12-24T02:51:38Z",
   "monthlyCount": 152,
   "cftcWeeksCount": 156,
-  "latestCotPercentile": 26.9,
+  "latestCotPercentile": 25.6,
   "sources": {
     "macro": "US 10Y Treasury (^TNX) / FRED DFII10 & T10YIE + ICE US Dollar Index (DXY)",
     "prices": "COMEX Gold Futures (GC=F), SPDR GLD, Huaan Gold ETF (518880.SS)",
@@ -20,9 +20,9 @@
       "ebitdaMarginPct": 83,
       "employees": 42,
       "flagshipStreams": "Cobre Panamá / Antamina / Candelaria / Detour Lake / Stillwater",
-      "sharePriceUsd": 251.7,
-      "marketCapUsdM": 48452.2,
-      "evUsdM": 47002.2
+      "sharePriceUsd": 254.54,
+      "marketCapUsdM": 48998.9,
+      "evUsdM": 47548.9
     },
     {
       "name": "Wheaton Precious Metals",
@@ -34,9 +34,9 @@
       "ebitdaMarginPct": 81,
       "employees": 44,
       "flagshipStreams": "Salobo / Peñasquito / Antamina / Constancia / Blackwater",
-      "sharePriceUsd": 133.6,
-      "marketCapUsdM": 60587.6,
-      "evUsdM": 59767.6
+      "sharePriceUsd": 135.53,
+      "marketCapUsdM": 61462.9,
+      "evUsdM": 60642.9
     },
     {
       "name": "Royal Gold",
@@ -48,9 +48,9 @@
       "ebitdaMarginPct": 79,
       "employees": 31,
       "flagshipStreams": "Mount Milligan / Pueblo Viejo / Cortez / Andacollo / Khoemacau",
-      "sharePriceUsd": 255.51,
-      "marketCapUsdM": 16812.6,
-      "evUsdM": 16692.6
+      "sharePriceUsd": 258.19,
+      "marketCapUsdM": 16988.9,
+      "evUsdM": 16868.9
     }
   ],
   "centralBankEtfQuarterly": [
@@ -238,15 +238,6 @@
     }
   ],
   "cftcWeeklyCot": [
-    {
-      "date": "2024-01-02",
-      "mmLongContracts": 154384,
-      "mmShortContracts": 45235,
-      "mmNetContracts": 109149,
-      "openInterest": 500364,
-      "mmNetPctOi": 21.81,
-      "producerShortContracts": 0
-    },
     {
       "date": "2024-01-09",
       "mmLongContracts": 134333,
@@ -1641,6 +1632,15 @@
       "openInterest": 365321,
       "mmNetPctOi": 29.26,
       "producerShortContracts": 0
+    },
+    {
+      "date": "2026-12-21",
+      "mmLongContracts": 129294,
+      "mmShortContracts": 23643,
+      "mmNetContracts": 105651,
+      "openInterest": 370718,
+      "mmNetPctOi": 28.5,
+      "producerShortContracts": 0
     }
   ],
   "monthlySeries": [
@@ -3005,12 +3005,12 @@
     },
     {
       "ym": "2026-12",
-      "goldUsdOz": 3623.9,
-      "tips10yPct": 2.631,
-      "broadUsd": 106.16,
+      "goldUsdOz": 3639.4,
+      "tips10yPct": 2.648,
+      "broadUsd": 106.22,
       "breakeven10yPct": 2.38,
-      "gldPrice": 329.68,
-      "cnEtf518880": 7.399
+      "gldPrice": 331.31,
+      "cnEtf518880": 7.414
     }
   ]
 }
