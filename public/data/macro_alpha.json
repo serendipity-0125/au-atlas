@@ -1,5 +1,5 @@
 {
-  "updatedAtUtc": "2026-12-25T02:42:27Z",
+  "updatedAtUtc": "2026-12-26T02:30:54Z",
   "monthlyCount": 152,
   "cftcWeeksCount": 156,
   "latestCotPercentile": 25.6,
@@ -3010,7 +3010,7 @@
       "broadUsd": 106.06,
       "breakeven10yPct": 2.38,
       "gldPrice": 332.44,
-      "cnEtf518880": 7.431
+      "cnEtf518880": 7.407
     }
   ]
 }
